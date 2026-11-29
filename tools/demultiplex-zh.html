@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Browser-based barcode demultiplexing for FASTQ and FASTQ.gz files.">
+<meta name="theme-color" content="#173b5e">
+<title>FASTQ Demultiplexer | The Qingquan Xiao Lab</title>
+<style>
+:root{
+  --navy:#173b5e;--blue:#2d648d;--ink:#263442;--muted:#647484;
+  --line:#e3e9ef;--wash:#f5f8fb;--green:#287a59;--red:#a33b3b;
+  --amber:#8a641b;--max-width:1080px
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;color:var(--ink);background:var(--wash);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased
+}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+.site-header{
+  position:sticky;top:0;z-index:10;background:rgba(255,255,255,.97);
+  border-bottom:1px solid var(--line);backdrop-filter:blur(12px)
+}
+.header-inner{
+  max-width:var(--max-width);min-height:68px;margin:auto;padding:0 28px;
+  display:flex;align-items:center;justify-content:space-between;gap:20px
+}
+.brand{color:var(--navy);font-size:18px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.brand:hover{text-decoration:none}
+.home-link{
+  padding:5px 12px;color:var(--navy);border:1px solid var(--line);
+  border-radius:18px;font-size:13px;font-weight:700;white-space:nowrap
+}
+.hero{background:linear-gradient(135deg,#f4f8fb,#fff 72%);border-bottom:1px solid var(--line)}
+.hero-inner{max-width:var(--max-width);margin:auto;padding:43px 28px 34px}
+.eyebrow{margin:0 0 9px;color:var(--blue);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;color:var(--navy);font-size:clamp(28px,4vw,38px);line-height:1.2;letter-spacing:-.035em}
+.hero .intro{max-width:850px;margin:12px 0 0;color:var(--muted)}
+main{max-width:var(--max-width);margin:auto;padding:22px 28px 48px}
+.card{
+  background:#fff;border:1px solid var(--line);border-radius:8px;
+  padding:24px;margin:16px 0;box-shadow:0 2px 8px rgba(23,59,94,.025)
+}
+h2{margin:0 0 16px;color:var(--navy);font-size:20px;line-height:1.35}
+h3{margin:18px 0 9px;color:var(--navy);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.field{min-width:0}
+label{display:block;margin:0 0 7px;font-size:13px;font-weight:650}
+input[type="text"],input[type="number"],select,textarea{
+  width:100%;border:1px solid #d8e1e9;border-radius:5px;background:#fff;
+  color:var(--ink);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  padding:10px 11px
+}
+input[type="text"],input[type="number"],select{height:42px}
+input[type="file"]{
+  width:100%;min-height:42px;border:1px dashed #cbd8e2;border-radius:5px;
+  background:#fbfdff;color:var(--ink);font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  padding:9px
+}
+textarea{min-height:145px;resize:vertical;line-height:1.55;font-family:Consolas,monospace}
+input:focus,select:focus,textarea:focus{outline:2px solid #c8d9e7;border-color:var(--blue)}
+small,.help{color:var(--muted);font-size:12px}
+small{display:block;margin-top:5px}
+.inline{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.inline label{font-weight:400;margin:0}
+.check{display:flex;gap:8px;align-items:flex-start;margin:12px 0}
+.check input{margin-top:7px}
+.check label{margin:0;font-weight:500}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+button,.btn{
+  border:1px solid var(--navy);border-radius:5px;padding:9px 15px;
+  background:var(--navy);color:#fff;font-size:13px;font-weight:650;cursor:pointer
+}
+button:hover,.btn:hover{background:var(--blue)}
+button.secondary,.btn.secondary{background:#fff;color:var(--navy);border-color:#cfdbe5}
+button.green,.btn.green{background:var(--green);border-color:var(--green);color:#fff}
+button:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
+.notice{
+  padding:11px 13px;border-radius:4px;background:#f1f6fa;border-left:3px solid var(--blue);
+  font-size:12px;color:#536779;margin:12px 0
+}
+.notice.warning,.warning{background:#fff8e9;border-left-color:#c18a2b;color:#765b27}
+.notice.success,.success{background:#edf7f1;border-left-color:var(--green);color:#287a59}
+.notice.error,.error{background:#fff1f1;border-left-color:var(--red);color:var(--red)}
+.status{margin-top:13px;white-space:pre-wrap;font-size:13px;color:var(--muted)}
+.progress{height:9px;background:#e7edf2;border-radius:20px;overflow:hidden;margin:10px 0}
+.progress>div{height:100%;width:0;background:var(--green);transition:width .15s}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:10px 0}
+th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+th{color:var(--navy);background:#f5f8fb}
+.table-wrap{overflow-x:auto}
+.pill{display:inline-block;background:#edf3f8;color:var(--navy);border-radius:14px;padding:3px 9px;font-size:11px;margin:2px}
+.hidden{display:none!important}
+#resultsCard h3{margin-top:22px}
+footer{
+  padding:24px 28px 32px;color:#81909d;text-align:center;font-size:12px;
+  background:#fff;border-top:1px solid var(--line)
+}
+@media(max-width:760px){
+  .header-inner{min-height:62px;padding:10px 20px}
+  .hero-inner{padding:34px 20px 28px}
+  main{padding:18px 20px 38px}
+  .card{padding:19px}
+  .grid{grid-template-columns:1fr}
+}
+@media(max-width:420px){
+  .header-inner{align-items:flex-start;flex-direction:column;gap:6px}
+}
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index-zh.html">The Qingquan Xiao Lab</a>
+    <a class="home-link" href="../index-zh.html">← Back to Lab Homepage</a>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">ONLINE TOOLS · THE QINGQUAN XIAO LAB</div>
+    <h1>FASTQ Demultiplexer</h1>
+    <p class="intro">Demultiplex pooled amplicon reads using a configurable 6–24 nt recognition signature. No sequencing data are transmitted to a server; all processing takes place locally in your browser.</p>
+  </div>
+</div>
+
+<main>
+  <section class="card">
+    <h2>1. Upload sequencing data</h2>
+    <div class="grid">
+      <div class="field">
+        <label for="r1File">R1 / Single-end FASTQ</label>
+        <input id="r1File" type="file" accept=".fastq,.fq,.gz,.fastq.gz,.fq.gz">
+        <small>Required. Supports .fastq, .fq, .fastq.gz and .fq.gz.</small>
+      </div>
+      <div class="field">
+        <label for="r2File">R2 FASTQ (paired-end only)</label>
+        <input id="r2File" type="file" accept=".fastq,.fq,.gz,.fastq.gz,.fq.gz">
+        <small>Leave empty for single-end analysis.</small>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Load barcode primers</h2>
+    <div class="grid">
+      <div class="field">
+        <label for="primerFile">Load primer TXT / CSV / TSV</label>
+        <input id="primerFile" type="file" accept=".txt,.csv,.tsv">
+        <small>Each line: primer_name,full_primer_sequence (comma or tab separated). The 5′ leader is excluded from matching.</small>
+      </div>
+      <div class="field">
+        <label>Example input format</label>
+        <div class="notice" style="font-family:Consolas,monospace;white-space:pre-wrap">xxx-S1-F,GATCCAACGTGGACgcacgaccgcttaccttg
+xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
+      </div>
+    </div>
+    <div class="field" style="margin-top:13px">
+      <label for="primerText">Or paste primer sequences here</label>
+      <textarea id="primerText" spellcheck="false" placeholder="xxx-S1-F,GATCCAACGTGGACgcacgaccgcttaccttg&#10;xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg"></textarea>
+      <small>Accepted separators: comma, tab or whitespace between the two columns. Header lines are optional.</small>
+    </div>
+    <div class="actions"><button class="btn secondary" id="validateBtn">Validate primers</button></div>
+    <div id="primerValidation" class="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <h2>3. Demultiplexing parameters</h2>
+    <div class="grid">
+      <div class="field">
+        <label for="prefix1">5′ protective bases (before barcode)</label>
+        <input id="prefix1" type="text" value="GATC">
+        <small>Example: GATC. Leave blank if absent.</small>
+      </div>
+      <div class="field">
+        <label for="barcodeLength">Barcode length (nt)</label>
+        <input id="barcodeLength" type="number" min="1" max="40" value="6">
+      </div>
+      <div class="field">
+        <label for="recognitionLength">Recognition signature length (nt)</label>
+        <input id="recognitionLength" type="number" min="6" max="24" step="1" value="24">
+        <small>Measured from the first barcode base. Choose any integer from 6 to 24 nt. The default is 24 nt.</small>
+      </div>
+      <div class="field">
+        <label for="prefix2">Protective bases (after barcode)</label>
+        <input id="prefix2" type="text" value="GGAC">
+        <small>Example: GGAC. Leave blank if absent.</small>
+      </div>
+      <div class="field">
+        <label for="maxMismatch">Maximum mismatches in the recognition signature</label>
+        <input id="maxMismatch" type="number" min="0" max="5" step="1" value="0">
+        <small>Choose an integer from 0 to 5. Mismatches are counted only within the configured recognition signature.</small>
+      </div>
+      <div class="field">
+        <label for="matchMode">Read assignment mode</label>
+        <select id="matchMode">
+          <option value="auto">Auto: single-end if R2 is absent; paired-end if R2 is supplied</option>
+          <option value="se">Single-end</option>
+          <option value="pe">Paired-end (R1=F, R2=R)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="trimMode">Remove protective tag from output?</label>
+        <select id="trimMode">
+          <option value="yes">Yes — remove only the protective leader + barcode + second protective sequence</option>
+          <option value="no">No — retain the original read sequence</option>
+        </select>
+      </div>
+    </div>
+    <div class="check"><input id="allowOffset" type="checkbox"><label for="allowOffset">Allow up to 5 extra bases before the 5′ leader</label></div>
+    <div class="notice warning" style="margin-top:12px">
+      Matching strategy: the 5′ leader (e.g. GATC) is used as an exact positional anchor and is excluded from the mismatch comparison. Matching starts immediately after the leader, at the barcode, and uses the configured 6–24 nt recognition signature. Trimming removes only the leader + barcode + second protective sequence (e.g. GATCCAACGTGGAC); the gene-specific binding primer is retained in the output read. In paired-end mode, R1 is matched against -F primers and R2 against -R primers; both reads must identify the same sample.
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>4. Validate and preview</h2>
+    <p class="help">Primer names must end in -F or -R for paired-end mode. The sample identifier is the name with the final -F / -R suffix removed. The recognition signature starts immediately after the 5′ leader. Trimming, when enabled, removes only the leader, barcode and second protective sequence; the gene-specific primer remains.</p>
+    <div class="actions"><button class="btn secondary" id="previewBtn">Preview primer table</button></div>
+    <div id="previewArea" class="table-wrap" style="margin-top:12px"></div>
+  </section>
+
+  <section class="card">
+    <h2>5. Run demultiplexing</h2>
+    <div class="notice warning">FASTQ outputs are gzip-compressed (.fq.gz). All processing occurs locally in this browser. This implementation buffers decompressed reads and output in memory; very large FASTQ files may exceed available browser memory. Test with a small subset first and keep this tab open until downloads finish.</div>
+    <div class="actions">
+      <button class="btn green" id="runBtn">Start demultiplexing</button>
+      <button class="btn secondary" id="cancelBtn" disabled>Cancel</button>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+    <div id="runStatus" class="status" aria-live="polite">Ready.</div>
+  </section>
+
+  <section class="card hidden" id="resultsCard">
+    <h2>6. Results and downloads</h2>
+    <div id="summaryArea"></div>
+    <div class="actions">
+      <button class="btn green" id="downloadZipBtn">Download all results (.zip)</button>
+    </div>
+    <h3>Individual files</h3>
+    <div id="individualFiles" class="table-wrap"></div>
+    <p class="help">The ZIP contains compressed FASTQ files, a CSV summary and the parameters used. Individual download links are also provided below.</p>
+  </section>
+</main>
+<footer>Copyright © 2024-<span id="year"></span> The Qingquan Xiao Lab<br><a href="../index-zh.html">Back to Lab Homepage</a></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+$('year').textContent=new Date().getFullYear();
+
+const $ = id => document.getElementById(id);
+let parsedPrimers = [];
+let cancelRequested = false;
+let resultBlobs = [];
+let resultSummary = null;
+
+function cleanSeq(s){return (s||"").toUpperCase().replace(/\s+/g,"").replace(/[^ACGTN]/g,"");}
+function reverseComplement(s){const map={A:"T",T:"A",C:"G",G:"C",N:"N"};return [...s].reverse().map(x=>map[x]||"N").join("");}
+function parsePrimerText(text){
+  const rows=[]; const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/);
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i].trim(); if(!line || line.startsWith("#")) continue;
+    let cols;
+    if(line.includes("\t")) cols=line.split("\t");
+    else if(line.includes(",")) cols=line.split(",");
+    else cols=line.split(/\s+/);
+    if(cols.length<2) throw new Error(`Line ${i+1}: expected primer name and sequence separated by comma or tab.`);
+    const name=cols[0].trim().replace(/^["']|["']$/g,"");
+    const seq=cleanSeq(cols.slice(1).join("").replace(/["']/g,""));
+    if(/^primer(_name)?$/i.test(name) && /^sequence$/i.test(seq)) continue;
+    if(!name || !seq) throw new Error(`Line ${i+1}: empty primer name or sequence.`);
+    if(!/^[A-Za-z0-9_.-]+$/.test(name)) throw new Error(`Line ${i+1}: primer name "${name}" contains unsupported characters. Use letters, numbers, underscore, dot or hyphen.`);
+    rows.push({name,seq,line:i+1});
+  }
+  if(!rows.length) throw new Error("No valid primer rows were found.");
+  const seen=new Set();
+  for(const p of rows){if(seen.has(p.name)) throw new Error(`Duplicate primer name: ${p.name}`);seen.add(p.name);}
+  return rows;
+}
+function getSettings(){
+  const p1=cleanSeq($("prefix1").value),p2=cleanSeq($("prefix2").value);
+  const len=Number($("barcodeLength").value),sigLen=Number($("recognitionLength").value),mm=Number($("maxMismatch").value);
+  if(!Number.isInteger(len)||len<1||len>40) throw new Error("Barcode length must be an integer from 1 to 40.");
+  if(!Number.isInteger(sigLen)||sigLen<6||sigLen>24) throw new Error("Recognition signature length must be an integer from 6 to 24.");
+  if(sigLen<len) throw new Error("Recognition signature length cannot be shorter than the barcode length.");
+  if(!Number.isInteger(mm)||mm<0||mm>5||mm>sigLen) throw new Error("Maximum mismatches must be an integer from 0 to 5 and cannot exceed the recognition signature length.");
+  return {p1,p2,len,sigLen,mm,trim:$("trimMode").value==="yes",rev:false,offset:$("allowOffset").checked?5:0};
+}
+function validatePrimerRows(rows,settings){
+  const errors=[],warnings=[],enriched=[];
+  for(const p of rows){
+    const requiredLength=settings.p1.length+Math.max(settings.sigLen,settings.len+settings.p2.length);
+    if(p.seq.length<requiredLength){
+      errors.push(`${p.name}: primer is too short. At least ${requiredLength} nt are required for the configured 5′ leader, recognition signature, barcode and second protective sequence.`);
+      continue;
+    }
+    if(settings.p1 && !p.seq.startsWith(settings.p1)){
+      errors.push(`${p.name}: does not start with the configured 5′ leader ${settings.p1}.`);
+      continue;
+    }
+    const signature=p.seq.slice(settings.p1.length,settings.p1.length+settings.sigLen);
+    const barcode=signature.slice(0,settings.len);
+    const secondProtective=p.seq.slice(settings.p1.length+settings.len,settings.p1.length+settings.len+settings.p2.length);
+    if(settings.p2 && secondProtective!==settings.p2){
+      errors.push(`${p.name}: expected second protective sequence ${settings.p2} immediately after the barcode, found ${secondProtective}.`);
+      continue;
+    }
+    const specificPart=signature.slice(settings.len+settings.p2.length);
+    if(!/^[ACGT]+$/.test(barcode)) errors.push(`${p.name}: barcode segment must contain only A/C/G/T.`);
+    if(settings.p2 && !/^[ACGT]+$/.test(secondProtective)) errors.push(`${p.name}: second protective sequence must contain only A/C/G/T.`);
+    if(specificPart.length && !/^[ACGT]+$/.test(specificPart)) errors.push(`${p.name}: gene-specific part of the recognition signature must contain only A/C/G/T.`);
+    const suffix=p.name.match(/-(F|R)$/i);
+    if(!suffix) warnings.push(`${p.name}: name does not end in -F or -R; paired-end assignment requires these suffixes.`);
+    enriched.push({
+      ...p,
+      barcode,
+      signature,
+      specific:p.seq.slice(settings.p1.length+settings.len+settings.p2.length),
+      sample:p.name.replace(/-(F|R)$/i,""),
+      direction:suffix?suffix[1].toUpperCase():"",
+      leader:settings.p1,
+      trimLength:settings.p1.length+settings.len+settings.p2.length
+    });
+  }
+  const groups={};
+  enriched.forEach(p=>{(groups[p.sample]??={})[p.direction||"unknown"]=p;});
+  for(const [sample,g] of Object.entries(groups)){
+    if(g.F && g.R && g.F.barcode===g.R.barcode) warnings.push(`${sample}: F and R use the same barcode. Confirm this is intentional.`);
+  }
+  // Compare the actual signature used for assignment, not the complete primer.
+  for(let i=0;i<enriched.length;i++) for(let j=i+1;j<enriched.length;j++){
+    if(enriched[i].signature.length!==enriched[j].signature.length) continue;
+    const d=hamming(enriched[i].signature,enriched[j].signature,settings.sigLen);
+    if(d<=settings.mm*2) warnings.push(`Potentially confusable recognition signatures: ${enriched[i].name} and ${enriched[j].name} differ by ${d} nt.`);
+  }
+  return {enriched,errors,warnings};
+}
+function loadCurrentPrimers(){
+  const rows=parsePrimerText($("primerText").value);
+  const settings=getSettings();
+  const v=validatePrimerRows(rows,settings);
+  if(v.errors.length) throw new Error(v.errors.join("\n"));
+  parsedPrimers=v.enriched;
+  return {...v,settings};
+}
+$("primerFile").addEventListener("change",async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $("primerText").value=await f.text();
+  $("primerValidation").textContent=`Loaded ${f.name}. Click “Validate primers” or preview the table.`;
+});
+$("validateBtn").addEventListener("click",()=>{
+  try{
+    const v=loadCurrentPrimers();
+    $("primerValidation").innerHTML=`<div class="notice success">Valid: ${v.enriched.length} primer(s), ${new Set(v.enriched.map(p=>p.sample)).size} sample identifier(s).</div>`+
+      (v.warnings.length?`<div class="notice warning" style="margin-top:8px">${v.warnings.map(x=>escapeHtml(x)).join("<br>")}</div>`:"");
+  }catch(e){$("primerValidation").innerHTML=`<div class="notice error">${escapeHtml(e.message).replace(/\n/g,"<br>")}</div>`;}
+});
+$("previewBtn").addEventListener("click",()=>{
+  try{
+    const v=loadCurrentPrimers();
+    $("previewArea").innerHTML=`<table><thead><tr><th>Primer name</th><th>Sample</th><th>Direction</th><th>Barcode</th><th>Recognition signature</th><th>Full primer</th></tr></thead><tbody>${v.enriched.map(p=>`<tr><td>${escapeHtml(p.name)}</td><td>${escapeHtml(p.sample)}</td><td>${p.direction||"—"}</td><td><b>${p.barcode}</b></td><td><code>${p.signature}</code></td><td><code>${p.seq}</code></td></tr>`).join("")}</tbody></table>`+
+    (v.warnings.length?`<p class="help" style="color:var(--amber)">${v.warnings.map(escapeHtml).join("<br>")}</p>`:"");
+  }catch(e){$("previewArea").innerHTML=`<div class="notice error">${escapeHtml(e.message)}</div>`;}
+});
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function hamming(a,b,max){
+  if(a.length!==b.length)return max+1;
+  let d=0;for(let i=0;i<a.length;i++){if(a[i]!==b[i]&&++d>max)return d;}return d;
+}
+function matchRead(seq,candidates,settings){
+  const hits=[];
+  for(const p of candidates){
+    let best=null;
+    // The 5′ leader (e.g. GATC) is an exact anchor, not part of the
+    // recognition signature and not counted toward the mismatch allowance.
+    for(let extra=0;extra<=settings.offset;extra++){
+      const leaderStart=extra;
+      const signatureStart=leaderStart+p.leader.length;
+      if(leaderStart+p.leader.length>seq.length) continue;
+      if(p.leader && seq.slice(leaderStart,signatureStart)!==p.leader) continue;
+      if(signatureStart+p.signature.length>seq.length) continue;
+      const observed=seq.slice(signatureStart,signatureStart+p.signature.length);
+      const d=hamming(observed,p.signature,settings.mm);
+      if(d<=settings.mm && (!best || d<best.dist)){
+        best={
+          primer:p,
+          dist:d,
+          start:leaderStart,
+          signatureStart,
+          matchedLength:p.trimLength
+        };
+      }
+    }
+    if(best) hits.push(best);
+  }
+  if(!hits.length)return {status:"unmatched"};
+  hits.sort((a,b)=>a.dist-b.dist);
+  const bestHits=hits.filter(h=>h.dist===hits[0].dist);
+  if(bestHits.length!==1)return {status:"ambiguous",hits:bestHits};
+  return {status:"matched",...bestHits[0]};
+}
+function parseFastq(text,label){
+  const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/);
+  while(lines.length && lines[lines.length-1]==="")lines.pop();
+  if(lines.length%4!==0)throw new Error(`${label}: FASTQ does not contain complete four-line records (file may be truncated or malformed).`);
+  const records=[];
+  for(let i=0;i<lines.length;i+=4){
+    if(!lines[i].startsWith("@"))throw new Error(`${label}: record ${i/4+1} header does not start with @.`);
+    if(!lines[i+2].startsWith("+"))throw new Error(`${label}: record ${i/4+1} separator line does not start with +.`);
+    if(lines[i+1].length!==lines[i+3].length)throw new Error(`${label}: sequence and quality lengths differ at record ${i/4+1}.`);
+    records.push({h:lines[i],s:lines[i+1].toUpperCase(),plus:lines[i+2],q:lines[i+3]});
+  }
+  return records;
+}
+async function readFastqFile(file,label){
+  if(!file.name.toLowerCase().endsWith(".gz"))return parseFastq(await file.text(),label);
+  if(!("DecompressionStream" in window))throw new Error("This browser does not support native gzip decompression. Please use a recent Chrome or Edge browser.");
+  const stream=file.stream().pipeThrough(new DecompressionStream("gzip"));
+  return parseFastq(await new Response(stream).text(),label);
+}
+function recordText(r,trim,match){
+  let s=r.s,q=r.q;
+  if(trim && match){
+    // Remove the complete primer at its matched position, while preserving
+    // any optional leading bases located before the 5′ leader.
+    const cutStart=match.start;
+    const cutEnd=match.start+match.matchedLength;
+    s=s.slice(0,cutStart)+s.slice(cutEnd);
+    q=q.slice(0,cutStart)+q.slice(cutEnd);
+  }
+  return `${r.h}\n${s}\n${r.plus}\n${q}\n`;
+}
+function safeFileName(s){return s.replace(/[^A-Za-z0-9_.-]/g,"_");}
+async function gzipText(text){
+  if(!("CompressionStream" in window))throw new Error("This browser does not support native gzip compression. Please use a recent Chrome or Edge browser.");
+  const stream=new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  return await new Response(stream).blob();
+}
+function downloadBlob(blob,name){
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function csvEscape(x){return `"${String(x??"").replace(/"/g,'""')}"`;}
+function setProgress(p){$("progressBar").style.width=Math.max(0,Math.min(100,p))+"%";}
+function tick(){return new Promise(resolve=>setTimeout(resolve,0));}
+
+$("cancelBtn").addEventListener("click",()=>{cancelRequested=true;$("runStatus").textContent="Cancellation requested. The current processing step will finish before stopping.";});
+$("runBtn").addEventListener("click",async()=>{
+  const runBtn=$("runBtn");runBtn.disabled=true;$("cancelBtn").disabled=false;cancelRequested=false;
+  $("resultsCard").classList.add("hidden");resultBlobs=[];resultSummary=null;setProgress(0);
+  try{
+    const v=loadCurrentPrimers(),settings=v.settings;
+    const f1=$("r1File").files[0],f2=$("r2File").files[0];
+    if(!f1)throw new Error("Please select an R1 or single-end FASTQ file.");
+    const selectedMode=$("matchMode").value;
+    const paired=selectedMode==="pe"||(selectedMode==="auto"&&!!f2);
+    if(selectedMode==="se"&&f2)throw new Error("R2 was selected but Single-end mode is active. Remove R2 or choose Paired-end / Auto.");
+    if(paired&&!f2)throw new Error("Paired-end mode requires both R1 and R2 files.");
+    if(paired&&v.enriched.some(p=>!p.direction))throw new Error("In paired-end mode, every primer name must end in -F or -R.");
+    const fPrimers=v.enriched.filter(p=>p.direction==="F"),rPrimers=v.enriched.filter(p=>p.direction==="R");
+    if(paired&&(!fPrimers.length||!rPrimers.length))throw new Error("Paired-end mode requires at least one -F primer and one -R primer.");
+    $("runStatus").textContent="Reading FASTQ file(s)...";await tick();
+    const reads1=await readFastqFile(f1,"R1");
+    let reads2=null;
+    if(paired){reads2=await readFastqFile(f2,"R2");if(reads1.length!==reads2.length)throw new Error(`R1 and R2 record counts differ (${reads1.length} vs ${reads2.length}).`);}
+    const total=reads1.length;
+    if(!total)throw new Error("The FASTQ file contains no reads.");
+    $("runStatus").textContent=`Loaded ${total.toLocaleString()} read${total===1?"":"s"}${paired?" pairs":""}. Matching primers...`;await tick();
+
+    const outputs={};const stats={};const ensure=(key)=>{if(!outputs[key])outputs[key]="";if(!stats[key])stats[key]={reads:0};};
+    const counts={assigned:0,undetermined:0,ambiguous:0,orphan:0};
+    let processed=0;
+    for(let i=0;i<total;i++){
+      if(cancelRequested)throw new Error("Processing cancelled by user.");
+      const a=reads1[i];
+      if(paired){
+        const b=reads2[i];
+        const ma=matchRead(a.s,fPrimers,settings),mb=matchRead(b.s,rPrimers,settings);
+        if(ma.status==="matched"&&mb.status==="matched"&&ma.primer.sample===mb.primer.sample){
+          const keyF=safeFileName(ma.primer.name)+".fq.gz",keyR=safeFileName(mb.primer.name)+".fq.gz";
+          ensure(keyF);ensure(keyR);
+          outputs[keyF]+=recordText(a,settings.trim,ma);
+          outputs[keyR]+=recordText(b,settings.trim,mb);
+          stats[keyF].reads++;stats[keyR].reads++;counts.assigned++;
+        }else if(ma.status==="ambiguous"||mb.status==="ambiguous"||
+          (ma.status==="matched"&&mb.status==="matched"&&ma.primer.sample!==mb.primer.sample)){
+          counts.ambiguous++;
+          ensure("Ambiguous_R1.fq.gz");ensure("Ambiguous_R2.fq.gz");
+          outputs["Ambiguous_R1.fq.gz"]+=recordText(a,false,null);
+          outputs["Ambiguous_R2.fq.gz"]+=recordText(b,false,null);
+          stats["Ambiguous_R1.fq.gz"].reads++;stats["Ambiguous_R2.fq.gz"].reads++;
+        }else{
+          counts.undetermined++;
+          ensure("Undetermined_R1.fq.gz");ensure("Undetermined_R2.fq.gz");
+          outputs["Undetermined_R1.fq.gz"]+=recordText(a,false,null);
+          outputs["Undetermined_R2.fq.gz"]+=recordText(b,false,null);
+          stats["Undetermined_R1.fq.gz"].reads++;stats["Undetermined_R2.fq.gz"].reads++;
+        }
+      }else{
+        const m=matchRead(a.s,v.enriched,settings);
+        if(m.status==="matched"){
+          const key=safeFileName(m.primer.name)+".fq.gz";ensure(key);
+          outputs[key]+=recordText(a,settings.trim,m);stats[key].reads++;counts.assigned++;
+        }else if(m.status==="ambiguous"){
+          counts.ambiguous++;ensure("Ambiguous.fq.gz");outputs["Ambiguous.fq.gz"]+=recordText(a,false,null);stats["Ambiguous.fq.gz"].reads++;
+        }else{
+          counts.undetermined++;ensure("Undetermined.fq.gz");outputs["Undetermined.fq.gz"]+=recordText(a,false,null);stats["Undetermined.fq.gz"].reads++;
+        }
+      }
+      processed++;
+      if(i%2500===0||i===total-1){
+        setProgress((i+1)/total*85);
+        $("runStatus").textContent=`Matching reads: ${(i+1).toLocaleString()} / ${total.toLocaleString()} (${((i+1)/total*100).toFixed(1)}%)`;
+        await tick();
+      }
+    }
+    if(cancelRequested)throw new Error("Processing cancelled by user.");
+    $("runStatus").textContent="Compressing output FASTQ files...";await tick();
+    resultBlobs=[];
+    const keys=Object.keys(outputs);
+    for(let i=0;i<keys.length;i++){
+      const name=keys[i],blob=await gzipText(outputs[name]);
+      resultBlobs.push({name,blob,reads:stats[name].reads});
+      outputs[name]=null;
+      setProgress(85+(i+1)/Math.max(1,keys.length)*15);
+      await tick();
+    }
+    const summaryRows=[
+      ["Metric","Count"],
+      ["Total read pairs / reads",total],
+      ["Assigned read pairs / reads",counts.assigned],
+      ["Undetermined read pairs / reads",counts.undetermined],
+      ["Ambiguous read pairs / reads",counts.ambiguous],
+      ["Mode",paired?"Paired-end (R1=F, R2=R)":"Single-end"],
+      ["Trim leader + barcode + protective sequence",settings.trim?"Yes":"No"],
+      ["Maximum mismatches",settings.mm],
+      ["Protective bases 1",settings.p1],
+      ["Barcode length",settings.len],
+      ["Protective bases 2",settings.p2]
+    ];
+    for(const x of resultBlobs)summaryRows.push([x.name,x.reads]);
+    const csv=summaryRows.map(r=>r.map(csvEscape).join(",")).join("\r\n");
+    const params=`FASTQ Demultiplexer parameters\nFASTQ output compression: gzip (.fq.gz)\nMode: ${paired?"Paired-end (R1=F, R2=R)":"Single-end"}\nProtective bases 1: ${settings.p1}\nBarcode length: ${settings.len}\nProtective bases 2: ${settings.p2}\nMaximum mismatches (recognition signature only): ${settings.mm}\nRecognition signature length: ${settings.sigLen} nt\nMatching starts after 5′ leader: ${settings.p1 || "(none)"}\nReverse-complement recognition: disabled; primers are matched in the supplied 5′→3′ orientation\nSearch start offset: 0-${settings.offset}\nTrim only leader + barcode + second protective sequence: ${settings.trim}\nTotal reads/pairs: ${total}\nAssigned: ${counts.assigned}\nUndetermined: ${counts.undetermined}\nAmbiguous: ${counts.ambiguous}\n\nPrimers:\n${v.enriched.map(p=>`${p.name}\t${p.seq}`).join("\n")}\n`;
+    resultBlobs.push({name:"Demultiplexing_Summary.csv",blob:new Blob([csv],{type:"text/csv;charset=utf-8"}),reads:null});
+    resultBlobs.push({name:"Parameters.txt",blob:new Blob([params],{type:"text/plain;charset=utf-8"}),reads:null});
+    resultSummary={total,counts,paired};
+    showResults();
+    $("runStatus").textContent=`Completed. ${counts.assigned.toLocaleString()} read${paired?" pairs":""} assigned successfully.`;
+    setProgress(100);
+  }catch(e){
+    $("runStatus").innerHTML=`<span style="color:var(--red)">${escapeHtml(e.message)}</span>`;
+    if(!String(e.message).includes("cancelled"))console.error(e);
+  }finally{runBtn.disabled=false;$("cancelBtn").disabled=true;}
+});
+function showResults(){
+  $("resultsCard").classList.remove("hidden");
+  const c=resultSummary.counts,t=resultSummary.total;
+  $("summaryArea").innerHTML=`<div class="grid">
+    <div class="notice"><b>Total ${resultSummary.paired?"read pairs":"reads"}</b><br>${t.toLocaleString()}</div>
+    <div class="notice success"><b>Assigned</b><br>${c.assigned.toLocaleString()} (${(c.assigned/t*100).toFixed(2)}%)</div>
+    <div class="notice warning"><b>Undetermined</b><br>${c.undetermined.toLocaleString()} (${(c.undetermined/t*100).toFixed(2)}%)</div>
+    <div class="notice error"><b>Ambiguous</b><br>${c.ambiguous.toLocaleString()} (${(c.ambiguous/t*100).toFixed(2)}%)</div>
+  </div>`;
+  $("individualFiles").innerHTML=`<table><thead><tr><th>Output file</th><th>Reads</th><th>Download</th></tr></thead><tbody>${resultBlobs.map((x,i)=>`<tr><td>${escapeHtml(x.name)}</td><td>${x.reads===null?"—":x.reads.toLocaleString()}</td><td><button class="btn secondary" data-download="${i}" style="padding:6px 10px">Download</button></td></tr>`).join("")}</tbody></table>`;
+  $("individualFiles").querySelectorAll("button[data-download]").forEach(b=>b.addEventListener("click",()=>{const x=resultBlobs[Number(b.dataset.download)];downloadBlob(x.blob,x.name);}));
+}
+$("downloadZipBtn").addEventListener("click",async()=>{
+  if(!resultBlobs.length)return;
+  if(typeof JSZip==="undefined"){alert("The ZIP library could not be loaded. You can still download files individually.");return;}
+  const btn=$("downloadZipBtn");btn.disabled=true;btn.textContent="Preparing ZIP...";
+  try{
+    const zip=new JSZip();
+    for(const f of resultBlobs)zip.file(f.name,f.blob,{binary:true});
+    const blob=await zip.generateAsync({type:"blob",compression:"STORE"},meta=>{$("runStatus").textContent=`Preparing ZIP: ${meta.percent.toFixed(0)}%`;});
+    downloadBlob(blob,"FASTQ_Demultiplexed.zip");
+    $("runStatus").textContent="ZIP archive is ready.";
+  }catch(e){alert("Could not create ZIP: "+e.message);}
+  finally{btn.disabled=false;btn.textContent="Download all results (.zip)";}
+});
+</script>
+</body>
+</html>
