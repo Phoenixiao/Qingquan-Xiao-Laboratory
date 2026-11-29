@@ -84,6 +84,7 @@ button:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
   font-size:12px;color:#536779;margin:12px 0
 }
 .notice.warning,.warning{background:#fff8e9;border-left-color:#c18a2b;color:#765b27}
+.security-notice{background:#fff3c4;border:1px solid #ead58a;border-left:4px solid #c69a24;color:#624d16;padding:12px 15px;border-radius:5px;font-weight:650;margin:14px 0}
 .notice.success,.success{background:#edf7f1;border-left-color:var(--green);color:#287a59}
 .notice.error,.error{background:#fff1f1;border-left-color:var(--red);color:var(--red)}
 .status{margin-top:13px;white-space:pre-wrap;font-size:13px;color:var(--muted)}
@@ -124,7 +125,8 @@ footer{
   <div class="hero-inner">
     <div class="eyebrow">ONLINE TOOLS · THE QINGQUAN XIAO LAB</div>
     <h1>FASTQ Demultiplexer</h1>
-    <p class="intro">Demultiplex pooled amplicon reads using a configurable 6–24 nt recognition signature. No sequencing data are transmitted to a server; all processing takes place locally in your browser.</p>
+    <p class="intro">Demultiplex pooled amplicon reads using a configurable 6–24 nt recognition signature. Large-file mode writes output directly to a folder you authorize (Chrome / Edge required).</p>
+    <div class="security-notice">🔒 Privacy: Sequencing data are processed entirely within your browser and are never uploaded to or transmitted to any server.</div>
   </div>
 </div>
 
@@ -140,7 +142,7 @@ footer{
       <div class="field">
         <label for="r2File">R2 FASTQ (paired-end only)</label>
         <input id="r2File" type="file" accept=".fastq,.fq,.gz,.fastq.gz,.fq.gz">
-        <small>Leave empty for single-end analysis.</small>
+        <small>Leave empty for single-end analysis. In Auto mode, selecting an R2 file automatically activates paired-end analysis.</small>
       </div>
     </div>
   </section>
@@ -151,7 +153,7 @@ footer{
       <div class="field">
         <label for="primerFile">Load primer TXT / CSV / TSV</label>
         <input id="primerFile" type="file" accept=".txt,.csv,.tsv">
-        <small>Each line: primer_name,full_primer_sequence (comma or tab separated). The 5′ leader is excluded from matching.</small>
+        <small>Each line: primer_name,full_primer_sequence (comma or tab separated). The 5′ protective leader is part of the primer layout but is not used to match reads. The recognition signature begins immediately after this leader.</small>
       </div>
       <div class="field">
         <label>Example input format</label>
@@ -172,9 +174,9 @@ xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
     <h2>3. Demultiplexing parameters</h2>
     <div class="grid">
       <div class="field">
-        <label for="prefix1">5′ protective bases (before barcode)</label>
+        <label for="prefix1">Primer 5′ leader (primer-file layout only)</label>
         <input id="prefix1" type="text" value="GATC">
-        <small>Example: GATC. Leave blank if absent.</small>
+        <small>This segment is read from the primer file but is not required or matched in reads.</small>
       </div>
       <div class="field">
         <label for="barcodeLength">Barcode length (nt)</label>
@@ -183,7 +185,7 @@ xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
       <div class="field">
         <label for="recognitionLength">Recognition signature length (nt)</label>
         <input id="recognitionLength" type="number" min="6" max="24" step="1" value="18">
-        <small>Measured from the first barcode base. Choose any integer from 6 to 24 nt. The default is 18 nt.</small>
+        <small>Measured from the first barcode base. Includes the barcode + configured second protective bases (if any) + the first bases of the gene-specific binding sequence. Must include at least 1 binding-sequence base.</small>
       </div>
       <div class="field">
         <label for="prefix2">Protective bases (after barcode)</label>
@@ -193,40 +195,47 @@ xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
       <div class="field">
         <label for="maxMismatch">Maximum mismatches in the recognition signature</label>
         <input id="maxMismatch" type="number" min="0" max="5" step="1" value="0">
-        <small>Choose an integer from 0 to 5. Mismatches are counted only within the configured recognition signature.</small>
+        <small>Choose an integer from 0 to 5. Mismatches are counted across the entire configured recognition signature: barcode + optional second protective bases + the configured initial segment of the binding sequence.</small>
       </div>
       <div class="field">
         <label for="matchMode">Read assignment mode</label>
         <select id="matchMode">
-          <option value="auto">Auto: single-end if R2 is absent; paired-end if R2 is supplied</option>
+          <option value="auto">Auto: paired-end when an R2 file is supplied; otherwise single-end</option>
           <option value="se">Single-end</option>
-          <option value="pe">Paired-end (R1=F, R2=R)</option>
+          <option value="pe">Paired-end (each mate may match -F or -R)</option>
         </select>
       </div>
       <div class="field">
         <label for="trimMode">Remove protective tag from output?</label>
         <select id="trimMode">
-          <option value="yes">Yes — remove only the protective leader + barcode + second protective sequence</option>
-          <option value="no">No — retain the original read sequence</option>
+          <option value="no" selected>No — retain the original read sequence (recommended default)</option>
+          <option value="yes">Yes — remove all preceding bases + barcode + second protective sequence; retain binding sequence onward</option>
         </select>
       </div>
     </div>
-    <div class="check"><input id="allowOffset" type="checkbox"><label for="allowOffset">Allow up to 5 extra bases before the 5′ leader</label></div>
     <div class="notice warning" style="margin-top:12px">
-      Matching strategy: the 5′ leader (e.g. GATC) is used as an exact positional anchor and is excluded from the mismatch comparison. Matching starts immediately after the leader, at the barcode, and uses the configured 6–24 nt recognition signature. Trimming removes only the leader + barcode + second protective sequence (e.g. GATCCAACGTGGAC); the gene-specific binding primer is retained in the output read. In paired-end mode, R1 is matched against -F primers and R2 against -R primers; both reads must identify the same sample.
+      Matching strategy: the configured recognition signature begins at the barcode and includes barcode + optional second protective bases + the configured initial part of the binding sequence. The read is searched at every position; all upstream bases (including N or variable protective bases) are ignored. Maximum mismatches apply to every base in this signature. If no second protective bases are configured, the signature is barcode + binding sequence. Trim defaults to No to preserve the original sequence. If Yes is selected, all bases before the barcode and the barcode + configured second protective bases are removed; output starts at the binding sequence. In single-end mode, EVERY read is searched against ALL -F and -R primers and is routed to the file for the uniquely matched primer (xxx-F.fq.gz or xxx-R.fq.gz). If equally good matches occur, the read is Ambiguous. In paired-end mode, each mate (R1 and R2) is also searched against ALL -F and -R primers. A pair is assigned only when one mate uniquely matches the sample's -F primer and the other uniquely matches the same sample's -R primer; either orientation (F/R or R/F) is accepted. Output records are routed by their actual primer identity, not by R1/R2.
     </div>
   </section>
 
   <section class="card">
     <h2>4. Validate and preview</h2>
-    <p class="help">Primer names must end in -F or -R for paired-end mode. The sample identifier is the name with the final -F / -R suffix removed. The recognition signature starts immediately after the 5′ leader. Trimming, when enabled, removes only the leader, barcode and second protective sequence; the gene-specific primer remains.</p>
+    <p class="help">For clear directional output, name primers with -F or -R suffixes (for example, sample1-F and sample1-R). In single-end mode, each read is independently searched against the complete primer list, including both -F and -R primers, and is written to the file for its unique primer match. In paired-end mode, both R1 and R2 are searched against all primers; a valid pair must contain one -F and one -R match from the same sample, in either read order. The recognition signature starts at the barcode and spans barcode + optional second protective bases + the configured initial binding-sequence bases.</p>
     <div class="actions"><button class="btn secondary" id="previewBtn">Preview primer table</button></div>
     <div id="previewArea" class="table-wrap" style="margin-top:12px"></div>
   </section>
 
   <section class="card">
     <h2>5. Run demultiplexing</h2>
-    <div class="notice warning">FASTQ outputs are gzip-compressed (.fq.gz). All processing occurs locally in this browser. This implementation buffers decompressed reads and output in memory; very large FASTQ files may exceed available browser memory. Test with a small subset first and keep this tab open until downloads finish.</div>
+    <div class="notice warning">FASTQ inputs are read incrementally and .gz files are decompressed in a streaming pipeline. Files with a combined input size up to 5 MB are offered as browser downloads unless an output folder is selected. If the combined input size exceeds 5 MB, choose an output folder. In folder mode, existing same-named .fq.gz files are preserved and new reads are appended as additional GZIP members; this supports processing a large dataset in multiple batches. Keep this tab open until processing and verification finish.</div>
+    <div class="field" style="margin:12px 0">
+      <label>Output folder (required only when combined input size exceeds 5 MB)</label>
+      <div class="actions" style="margin-top:6px">
+        <button class="btn secondary" id="chooseOutputBtn" type="button">Choose output folder…</button>
+        <span id="outputFolderStatus" class="help">Optional for inputs ≤ 5 MB; required for inputs &gt; 5 MB. Select a folder to enable append mode.</span>
+      </div>
+      <small>For inputs &gt; 5 MB, use current Chrome or Edge over HTTPS and select a destination folder. Selecting a folder for any input size enables append mode for existing .fq.gz output files. Without a folder, outputs are downloaded and cannot be appended to files already on disk.</small>
+    </div>
     <div class="actions">
       <button class="btn green" id="runBtn">Start demultiplexing</button>
       <button class="btn secondary" id="cancelBtn" disabled>Cancel</button>
@@ -236,14 +245,14 @@ xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
   </section>
 
   <section class="card hidden" id="resultsCard">
-    <h2>6. Results and downloads</h2>
+    <h2>6. Results and saved files</h2>
     <div id="summaryArea"></div>
     <div class="actions">
-      <button class="btn green" id="downloadZipBtn">Download all results (.zip)</button>
+      <button class="btn green" id="downloadZipBtn" disabled>Download all results (.zip)</button>
     </div>
     <h3>Individual files</h3>
     <div id="individualFiles" class="table-wrap"></div>
-    <p class="help">The ZIP contains compressed FASTQ files, a CSV summary and the parameters used. Individual download links are also provided below.</p>
+    <p class="help">For every completed run, the program checks: total = assigned + undetermined + ambiguous; and newly generated output FASTQ records = input records (SE) or 2 × read pairs (PE). In append mode, each existing GZIP FASTQ is also read back and verified together with the newly appended records.</p>
   </section>
 </main>
 
@@ -252,7 +261,7 @@ xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
   <a href="../index.html">Back to Lab Homepage</a>
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
 
 <script>
 "use strict";
@@ -262,8 +271,33 @@ document.getElementById('year').textContent = new Date().getFullYear();
 
 let parsedPrimers = [];
 let cancelRequested = false;
-let resultBlobs = [];
+let resultFiles = [];
 let resultSummary = null;
+let outputDirectoryHandle = null;
+
+function updateOutputRequirement(){
+  const f1=$("r1File").files[0],f2=$("r2File").files[0];
+  const size=(f1?f1.size:0)+(f2?f2.size:0);
+  const limit=5*1024*1024;
+  if(size>limit){$("outputFolderStatus").textContent=`Large-file mode (${(size/1024/1024).toFixed(2)} MB): output folder required.`;}
+  else{$("outputFolderStatus").textContent=`Small-file mode (${(size/1024/1024).toFixed(2)} MB): output folder optional; results download in browser.`;}
+}
+$("r1File").addEventListener("change",updateOutputRequirement);
+$("r2File").addEventListener("change",updateOutputRequirement);
+
+$("chooseOutputBtn")?.addEventListener("click", async () => {
+  if (!("showDirectoryPicker" in window)) {
+    $("outputFolderStatus").textContent = "Direct folder writing requires current Chrome or Edge over HTTPS.";
+    outputDirectoryHandle = null;
+    return;
+  }
+  try {
+    outputDirectoryHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+    $("outputFolderStatus").textContent = "Selected output folder: " + outputDirectoryHandle.name;
+  } catch (e) {
+    if (e.name !== "AbortError") $("outputFolderStatus").textContent = "Folder selection failed: " + (e.message || e);
+  }
+});
 
 function cleanSeq(s){return (s||"").toUpperCase().replace(/\s+/g,"").replace(/[^ACGTN]/g,"");}
 function reverseComplement(s){const map={A:"T",T:"A",C:"G",G:"C",N:"N"};return [...s].reverse().map(x=>map[x]||"N").join("");}
@@ -293,20 +327,20 @@ function getSettings(){
   const len=Number($("barcodeLength").value),sigLen=Number($("recognitionLength").value),mm=Number($("maxMismatch").value);
   if(!Number.isInteger(len)||len<4||len>12) throw new Error("Barcode length must be an integer from 4 to 12.");
   if(!Number.isInteger(sigLen)||sigLen<6||sigLen>24) throw new Error("Recognition signature length must be an integer from 6 to 24.");
-  if(sigLen<len) throw new Error("Recognition signature length cannot be shorter than the barcode length.");
+  if(sigLen < len + p2.length + 1) throw new Error("Recognition signature must include the barcode, all configured second protective bases, and at least 1 binding-sequence base.");
   if(!Number.isInteger(mm)||mm<0||mm>5||mm>sigLen) throw new Error("Maximum mismatches must be an integer from 0 to 5 and cannot exceed the recognition signature length.");
-  return {p1,p2,len,sigLen,mm,trim:$("trimMode").value==="yes",rev:false,offset:$("allowOffset").checked?5:0};
+  return {p1,p2,len,sigLen,mm,trim:$("trimMode").value==="yes",rev:false,offset:0};
 }
 function validatePrimerRows(rows,settings){
   const errors=[],warnings=[],enriched=[];
   for(const p of rows){
     const requiredLength=settings.p1.length+Math.max(settings.sigLen,settings.len+settings.p2.length);
     if(p.seq.length<requiredLength){
-      errors.push(`${p.name}: primer is too short. At least ${requiredLength} nt are required for the configured 5′ leader, recognition signature, barcode and second protective sequence.`);
+      errors.push(`${p.name}: primer is too short. At least ${requiredLength} nt are required for the configured 5′ leader and recognition signature.`);
       continue;
     }
     if(settings.p1 && !p.seq.startsWith(settings.p1)){
-      errors.push(`${p.name}: does not start with the configured 5′ leader ${settings.p1}.`);
+      errors.push(`${p.name}: does not start with the configured primer 5′ leader ${settings.p1}.`);
       continue;
     }
     const signature=p.seq.slice(settings.p1.length,settings.p1.length+settings.sigLen);
@@ -381,35 +415,35 @@ function hamming(a,b,max){
 function matchRead(seq,candidates,settings){
   const hits=[];
   for(const p of candidates){
-    let best=null;
-    // The 5′ leader (e.g. GATC) is an exact anchor, not part of the
-    // recognition signature and not counted toward the mismatch allowance.
-    for(let extra=0;extra<=settings.offset;extra++){
-      const leaderStart=extra;
-      const signatureStart=leaderStart+p.leader.length;
-      if(leaderStart+p.leader.length>seq.length) continue;
-      if(p.leader && seq.slice(leaderStart,signatureStart)!==p.leader) continue;
-      if(signatureStart+p.signature.length>seq.length) continue;
-      const observed=seq.slice(signatureStart,signatureStart+p.signature.length);
+    let bestDist=Infinity;
+    const bestPositions=[];
+    // The read may contain any upstream bases (including N); only the configured
+    // barcode + optional protective segment + binding-sequence prefix is matched.
+    for(let pos=0;pos<=seq.length-p.signature.length;pos++){
+      const observed=seq.slice(pos,pos+p.signature.length);
       const d=hamming(observed,p.signature,settings.mm);
-      if(d<=settings.mm && (!best || d<best.dist)){
-        best={
-          primer:p,
-          dist:d,
-          start:leaderStart,
-          signatureStart,
-          matchedLength:p.trimLength
-        };
-      }
+      if(d>settings.mm) continue;
+      if(d<bestDist){bestDist=d;bestPositions.length=0;bestPositions.push(pos);}
+      else if(d===bestDist){bestPositions.push(pos);}
     }
-    if(best) hits.push(best);
+    // Multiple equally good positions for the same primer are ambiguous because
+    // trimming would otherwise have to guess which occurrence is the amplicon tag.
+    for(const pos of bestPositions){
+      hits.push({primer:p,dist:bestDist,signatureStart:pos,
+        trimEnd:pos+settings.len+settings.p2.length});
+    }
   }
   if(!hits.length)return {status:"unmatched"};
-  hits.sort((a,b)=>a.dist-b.dist);
+  hits.sort((a,b)=>a.dist-b.dist || a.signatureStart-b.signatureStart);
   const bestHits=hits.filter(h=>h.dist===hits[0].dist);
   if(bestHits.length!==1)return {status:"ambiguous",hits:bestHits};
   return {status:"matched",...bestHits[0]};
 }
+function normalizeReadId(header){
+  const first=String(header||"").replace(/^@/,"").trim().split(/\s+/)[0];
+  return first.replace(/\/[12]$/," ").trim();
+}
+
 function parseFastq(text,label){
   const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/);
   while(lines.length && lines[lines.length-1]==="")lines.pop();
@@ -423,172 +457,434 @@ function parseFastq(text,label){
   }
   return records;
 }
-async function readFastqFile(file,label){
-  if(!file.name.toLowerCase().endsWith(".gz"))return parseFastq(await file.text(),label);
-  if(!("DecompressionStream" in window))throw new Error("This browser does not support native gzip decompression. Please use a recent Chrome or Edge browser.");
-  const stream=file.stream().pipeThrough(new DecompressionStream("gzip"));
-  return parseFastq(await new Response(stream).text(),label);
+async function* readFastqRecords(file,label){
+  if(!file) throw new Error(`${label}: no file selected.`);
+  const head=new Uint8Array(await file.slice(0,2).arrayBuffer());
+  const hasGzipMagic=head.length===2 && head[0]===0x1f && head[1]===0x8b;
+  const namedGzip=/\.gz$/i.test(file.name);
+  if(namedGzip && !hasGzipMagic){
+    throw new Error(`${label}: the filename ends in .gz, but the file does not have a valid GZIP header. Please check that the file is a genuine, complete gzip file.`);
+  }
+  if(hasGzipMagic && !("DecompressionStream" in window)){
+    throw new Error(`${label}: this browser does not support native GZIP decompression. Please use an up-to-date Chrome or Edge browser.`);
+  }
+
+  let stream=file.stream();
+  if(hasGzipMagic){
+    try { stream=stream.pipeThrough(new DecompressionStream("gzip")); }
+    catch(e){ throw new Error(`${label}: could not initialize GZIP decompression: ${e.message||e}`); }
+  }
+
+  const reader=stream.getReader();
+  const decoder=new TextDecoder("utf-8",{fatal:false});
+  let buffer="", recordLines=[], recordNumber=0;
+  const validateRecord=(lines)=>{
+    recordNumber++;
+    const [h,seq,plus,qual]=lines;
+    if(!h.startsWith("@")) throw new Error(`${label}: FASTQ record ${recordNumber}: header does not start with @.`);
+    if(!plus.startsWith("+")) throw new Error(`${label}: FASTQ record ${recordNumber}: separator line does not start with +.`);
+    if(seq.length!==qual.length) throw new Error(`${label}: FASTQ record ${recordNumber}: sequence length (${seq.length}) differs from quality length (${qual.length}).`);
+    if(!seq.length) throw new Error(`${label}: FASTQ record ${recordNumber}: empty sequence.`);
+    return {h,s:seq.toUpperCase(),plus,q:qual};
+  };
+  const consumeLine=function(line){
+    recordLines.push(line.endsWith("\r")?line.slice(0,-1):line);
+    if(recordLines.length===4){
+      const r=validateRecord(recordLines);
+      recordLines=[];
+      return r;
+    }
+    return null;
+  };
+
+  try{
+    while(true){
+      const {value,done}=await reader.read();
+      if(done) break;
+      buffer+=decoder.decode(value,{stream:true});
+      let cut;
+      while((cut=buffer.indexOf("\n"))!==-1){
+        const line=buffer.slice(0,cut);
+        buffer=buffer.slice(cut+1);
+        const r=consumeLine(line);
+        if(r) yield r;
+      }
+    }
+    buffer+=decoder.decode();
+    if(buffer.length){
+      const r=consumeLine(buffer);
+      if(r) yield r;
+    }
+    if(recordLines.length){
+      throw new Error(`${label}: incomplete FASTQ record ${recordNumber+1}; expected four lines but found ${recordLines.length}. The file may be truncated or malformed.`);
+    }
+    if(recordNumber===0) throw new Error(`${label}: no FASTQ records were found.`);
+  }catch(e){
+    if(e instanceof Error && /^(R1|R2):/.test(e.message)) throw e;
+    if(hasGzipMagic){
+      throw new Error(`${label}: GZIP decompression/read failed. The .gz file may be truncated, corrupted, or not a standard gzip stream. Browser detail: ${e.message||e}`);
+    }
+    throw new Error(`${label}: FASTQ streaming read failed: ${e.message||e}`);
+  }finally{
+    try{await reader.cancel();}catch(_){}
+    reader.releaseLock();
+  }
 }
 function recordText(r,trim,match){
   let s=r.s,q=r.q;
   if(trim && match){
-    // Remove the complete primer at its matched position, while preserving
-    // any optional leading bases located before the 5′ leader.
-    const cutStart=match.start;
-    const cutEnd=match.start+match.matchedLength;
-    s=s.slice(0,cutStart)+s.slice(cutEnd);
-    q=q.slice(0,cutStart)+q.slice(cutEnd);
+    // Remove everything upstream of the binding sequence, including the
+    // barcode and configured second protective segment. Keep sequence/quality aligned.
+    s=s.slice(match.trimEnd);
+    q=q.slice(match.trimEnd);
   }
   return `${r.h}\n${s}\n${r.plus}\n${q}\n`;
 }
 function safeFileName(s){return s.replace(/[^A-Za-z0-9_.-]/g,"_");}
-async function gzipText(text){
-  if(!("CompressionStream" in window))throw new Error("This browser does not support native gzip compression. Please use a recent Chrome or Edge browser.");
-  const stream=new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
-  return await new Response(stream).blob();
+// Folder mode appends a new GZIP member to an existing .fq.gz file. GZIP
+// explicitly permits concatenated members; decompression returns the combined
+// FASTQ stream. Existing content is preserved and counted before appending.
+async function createGzipFileSink(filename) {
+  if (!outputDirectoryHandle) throw new Error("Choose an output folder before starting.");
+  if (!("CompressionStream" in window)) throw new Error("Streaming GZIP compression requires current Chrome or Edge.");
+  const handle = await outputDirectoryHandle.getFileHandle(filename, { create: true });
+  const existingFile = await handle.getFile();
+  let priorReads = 0;
+  if (existingFile.size > 0) {
+    const head = new Uint8Array(await existingFile.slice(0, 2).arrayBuffer());
+    if (head.length !== 2 || head[0] !== 0x1f || head[1] !== 0x8b) {
+      throw new Error(`Cannot append to ${filename}: an existing non-GZIP or invalid file has that name. Rename or move it before running.`);
+    }
+    for await (const _record of readFastqRecords(existingFile, `Existing output ${filename}`)) priorReads++;
+  }
+  const fileWritable = await handle.createWritable({ keepExistingData: true });
+  if (existingFile.size > 0) await fileWritable.seek(existingFile.size);
+  const gzip = new CompressionStream("gzip");
+  const pipeDone = gzip.readable.pipeTo(fileWritable);
+  const writer = gzip.writable.getWriter();
+  return {
+    filename, writer, pipeDone, buffer: "", reads: 0, priorReads, closed: false,
+    async add(record) {
+      this.buffer += record;
+      this.reads++;
+      if (this.buffer.length >= 256 * 1024) await this.flush();
+    },
+    async flush() {
+      if (!this.buffer) return;
+      const chunk = this.buffer;
+      this.buffer = "";
+      await this.writer.write(new TextEncoder().encode(chunk));
+    },
+    async close() {
+      if (this.closed) return;
+      await this.flush();
+      await this.writer.close();
+      await this.pipeDone;
+      this.closed = true;
+    },
+    async abort(reason) {
+      if (this.closed) return;
+      try { await this.writer.abort(reason); } catch (_) {}
+      try { await this.pipeDone; } catch (_) {}
+      this.closed = true;
+    }
+  };
 }
-function downloadBlob(blob,name){
-  const url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
+async function writeSmallTextFile(filename, text) {
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  if (outputDirectoryHandle) {
+    const handle = await outputDirectoryHandle.getFileHandle(filename, { create: true });
+    const writable = await handle.createWritable();
+    await writable.write(blob); await writable.close();
+  } else {
+    resultFiles.push({name:filename,reads:null,blob});
+  }
 }
-function csvEscape(x){return `"${String(x??"").replace(/"/g,'""')}"`;}
-function setProgress(p){$("progressBar").style.width=Math.max(0,Math.min(100,p))+"%";}
-function tick(){return new Promise(resolve=>setTimeout(resolve,0));}
+function createMemoryGzipSink(filename) {
+  if (!("CompressionStream" in window)) throw new Error("GZIP output requires a current Chrome or Edge browser.");
+  const gzip=new CompressionStream("gzip"), writer=gzip.writable.getWriter();
+  const blobPromise=new Response(gzip.readable).blob();
+  return {filename,writer,reads:0,closed:false,async add(record){await writer.write(new TextEncoder().encode(record));this.reads++;},async close(){if(this.closed)return;await writer.close();this.blob=await blobPromise;this.closed=true;},async abort(reason){try{await writer.abort(reason);}catch(_){}this.closed=true;}};
+}
+function downloadBlob(blob,filename){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+function csvEscape(x) { return '"' + String(x ?? "").replace(/"/g, '""') + '"'; }
+function setProgress(p) { $("progressBar").style.width = Math.max(0, Math.min(100, p)) + "%"; }
+function tick() { return new Promise(resolve => setTimeout(resolve, 0)); }
 
-$("cancelBtn").addEventListener("click",()=>{cancelRequested=true;$("runStatus").textContent="Cancellation requested. The current processing step will finish before stopping.";});
-$("runBtn").addEventListener("click",async()=>{
-  const runBtn=$("runBtn");runBtn.disabled=true;$("cancelBtn").disabled=false;cancelRequested=false;
-  $("resultsCard").classList.add("hidden");resultBlobs=[];resultSummary=null;setProgress(0);
-  try{
-    const v=loadCurrentPrimers(),settings=v.settings;
-    const f1=$("r1File").files[0],f2=$("r2File").files[0];
-    if(!f1)throw new Error("Please select an R1 or single-end FASTQ file.");
-    const selectedMode=$("matchMode").value;
-    const paired=selectedMode==="pe"||(selectedMode==="auto"&&!!f2);
-    if(selectedMode==="se"&&f2)throw new Error("R2 was selected but Single-end mode is active. Remove R2 or choose Paired-end / Auto.");
-    if(paired&&!f2)throw new Error("Paired-end mode requires both R1 and R2 files.");
-    if(paired&&v.enriched.some(p=>!p.direction))throw new Error("In paired-end mode, every primer name must end in -F or -R.");
-    const fPrimers=v.enriched.filter(p=>p.direction==="F"),rPrimers=v.enriched.filter(p=>p.direction==="R");
-    if(paired&&(!fPrimers.length||!rPrimers.length))throw new Error("Paired-end mode requires at least one -F primer and one -R primer.");
-    $("runStatus").textContent="Reading FASTQ file(s)...";await tick();
-    const reads1=await readFastqFile(f1,"R1");
-    let reads2=null;
-    if(paired){reads2=await readFastqFile(f2,"R2");if(reads1.length!==reads2.length)throw new Error(`R1 and R2 record counts differ (${reads1.length} vs ${reads2.length}).`);}
-    const total=reads1.length;
-    if(!total)throw new Error("The FASTQ file contains no reads.");
-    $("runStatus").textContent=`Loaded ${total.toLocaleString()} read${total===1?"":"s"}${paired?" pairs":""}. Matching primers...`;await tick();
+$("cancelBtn").addEventListener("click", () => {
+  cancelRequested = true;
+  $("runStatus").textContent = "Cancellation requested. Finishing the current write operation...";
+});
 
-    const outputs={};const stats={};const ensure=(key)=>{if(!outputs[key])outputs[key]="";if(!stats[key])stats[key]={reads:0};};
-    const counts={assigned:0,undetermined:0,ambiguous:0,orphan:0};
-    let processed=0;
-    for(let i=0;i<total;i++){
-      if(cancelRequested)throw new Error("Processing cancelled by user.");
-      const a=reads1[i];
-      if(paired){
-        const b=reads2[i];
-        const ma=matchRead(a.s,fPrimers,settings),mb=matchRead(b.s,rPrimers,settings);
-        if(ma.status==="matched"&&mb.status==="matched"&&ma.primer.sample===mb.primer.sample){
-          const keyF=safeFileName(ma.primer.name)+".fq.gz",keyR=safeFileName(mb.primer.name)+".fq.gz";
-          ensure(keyF);ensure(keyR);
-          outputs[keyF]+=recordText(a,settings.trim,ma);
-          outputs[keyR]+=recordText(b,settings.trim,mb);
-          stats[keyF].reads++;stats[keyR].reads++;counts.assigned++;
-        }else if(ma.status==="ambiguous"||mb.status==="ambiguous"||
-          (ma.status==="matched"&&mb.status==="matched"&&ma.primer.sample!==mb.primer.sample)){
+$("runBtn").addEventListener("click", async () => {
+  const runBtn = $("runBtn");
+  runBtn.disabled = true;
+  $("cancelBtn").disabled = false;
+  cancelRequested = false;
+  $("resultsCard").classList.add("hidden");
+  resultFiles = [];
+  resultSummary = null;
+  setProgress(0);
+
+  const iterators = [];
+  const sinks = new Map();
+  async function getSink(name) {
+    if (!sinks.has(name)) sinks.set(name, outputDirectoryHandle ? await createGzipFileSink(name) : createMemoryGzipSink(name));
+    return sinks.get(name);
+  }
+  async function writeRecord(name, rec, trim, match) {
+    await (await getSink(name)).add(recordText(rec, trim, match));
+  }
+
+  try {
+    const v = loadCurrentPrimers(), settings = v.settings;
+    const f1 = $("r1File").files[0], f2 = $("r2File").files[0];
+    if (!f1) throw new Error("Please select an R1 or single-end FASTQ file.");
+    const combinedSize=f1.size+(f2?f2.size:0), LARGE_FILE_LIMIT=5*1024*1024;
+    if(combinedSize>LARGE_FILE_LIMIT && !outputDirectoryHandle)
+      throw new Error("Combined input size exceeds 5 MB. Please choose an output folder before processing.");
+    if(combinedSize<=LARGE_FILE_LIMIT && outputDirectoryHandle===null) {
+      // Small-file mode: output blobs are prepared for browser downloads.
+    }
+    const selectedMode = $("matchMode").value;
+    const paired = selectedMode === "pe" || (selectedMode === "auto" && !!f2);
+    if (selectedMode === "se" && f2) throw new Error("R2 was selected but Single-end mode is active.");
+    if (paired && !f2) throw new Error("Paired-end mode requires both R1 and R2 files.");
+    if (paired && v.enriched.some(p => !p.direction)) throw new Error("Paired-end mode requires every primer name to end in -F or -R.");
+    // Both SE and PE must test against the complete F/R primer collection.
+    const allPrimers = v.enriched;
+    if (paired && (!allPrimers.some(p => p.direction === "F") || !allPrimers.some(p => p.direction === "R"))) {
+      throw new Error("Paired-end mode requires at least one -F primer and at least one -R primer.");
+    }
+
+    $("runStatus").textContent = "Opening FASTQ input streams...";
+    await tick();
+    const it1 = readFastqRecords(f1, "R1")[Symbol.asyncIterator]();
+    iterators.push(it1);
+    const it2 = paired ? readFastqRecords(f2, "R2")[Symbol.asyncIterator]() : null;
+    if (it2) iterators.push(it2);
+
+    const counts = { assigned: 0, undetermined: 0, ambiguous: 0 };
+    let total = 0, r1Records = 0, r2Records = 0, lastUpdate = Date.now();
+
+    while (true) {
+      if (cancelRequested) throw new Error("Processing cancelled by user.");
+      const [ar, br] = await Promise.all([it1.next(), paired ? it2.next() : Promise.resolve(null)]);
+      if (ar.done && paired && br.done) break;
+      if (paired && ar.done !== br.done) throw new Error(`R1/R2 read counts differ after ${total.toLocaleString()} complete pairs.`);
+      if (ar.done) break;
+      const a = ar.value;
+      r1Records++;
+
+      if (paired) {
+        const b = br.value;
+        r2Records++;
+        if (normalizeReadId(a.h) !== normalizeReadId(b.h)) {
+          throw new Error(`R1/R2 read identifiers do not match at pair ${total + 1}: ${normalizeReadId(a.h)} vs ${normalizeReadId(b.h)}. Check that R1 and R2 files are synchronized and belong to the same sequencing run.`);
+        }
+        // Search BOTH mates against the complete primer set. R1 is not inherently
+        // the F read, and R2 is not inherently the R read: either orientation is valid.
+        const ma = matchRead(a.s, allPrimers, settings);
+        const mb = matchRead(b.s, allPrimers, settings);
+
+        if (ma.status === "matched" && mb.status === "matched") {
+          const sameSample = ma.primer.sample === mb.primer.sample;
+          const complementaryDirections = ma.primer.direction !== mb.primer.direction;
+          if (sameSample && complementaryDirections) {
+            // Route each record by its actual primer identity, not by its R1/R2 file.
+            const fMatch = ma.primer.direction === "F" ? ma : mb;
+            const fRecord = ma.primer.direction === "F" ? a : b;
+            const rMatch = ma.primer.direction === "R" ? ma : mb;
+            const rRecord = ma.primer.direction === "R" ? a : b;
+            await writeRecord(safeFileName(fMatch.primer.name) + ".fq.gz", fRecord, settings.trim, fMatch);
+            await writeRecord(safeFileName(rMatch.primer.name) + ".fq.gz", rRecord, settings.trim, rMatch);
+            counts.assigned++;
+          } else {
+            // Both mates matched, but the evidence is biologically inconsistent:
+            // different samples, or two F / two R matches instead of an F-R pair.
+            await writeRecord("Ambiguous_R1.fq.gz", a, false, null);
+            await writeRecord("Ambiguous_R2.fq.gz", b, false, null);
+            counts.ambiguous++;
+          }
+        } else if (ma.status === "ambiguous" || mb.status === "ambiguous") {
+          await writeRecord("Ambiguous_R1.fq.gz", a, false, null);
+          await writeRecord("Ambiguous_R2.fq.gz", b, false, null);
           counts.ambiguous++;
-          ensure("Ambiguous_R1.fq.gz");ensure("Ambiguous_R2.fq.gz");
-          outputs["Ambiguous_R1.fq.gz"]+=recordText(a,false,null);
-          outputs["Ambiguous_R2.fq.gz"]+=recordText(b,false,null);
-          stats["Ambiguous_R1.fq.gz"].reads++;stats["Ambiguous_R2.fq.gz"].reads++;
-        }else{
+        } else {
+          // At least one mate is unmatched; retain the complete pair without trimming.
+          await writeRecord("Undetermined_R1.fq.gz", a, false, null);
+          await writeRecord("Undetermined_R2.fq.gz", b, false, null);
           counts.undetermined++;
-          ensure("Undetermined_R1.fq.gz");ensure("Undetermined_R2.fq.gz");
-          outputs["Undetermined_R1.fq.gz"]+=recordText(a,false,null);
-          outputs["Undetermined_R2.fq.gz"]+=recordText(b,false,null);
-          stats["Undetermined_R1.fq.gz"].reads++;stats["Undetermined_R2.fq.gz"].reads++;
         }
-      }else{
-        const m=matchRead(a.s,v.enriched,settings);
-        if(m.status==="matched"){
-          const key=safeFileName(m.primer.name)+".fq.gz";ensure(key);
-          outputs[key]+=recordText(a,settings.trim,m);stats[key].reads++;counts.assigned++;
-        }else if(m.status==="ambiguous"){
-          counts.ambiguous++;ensure("Ambiguous.fq.gz");outputs["Ambiguous.fq.gz"]+=recordText(a,false,null);stats["Ambiguous.fq.gz"].reads++;
-        }else{
-          counts.undetermined++;ensure("Undetermined.fq.gz");outputs["Undetermined.fq.gz"]+=recordText(a,false,null);stats["Undetermined.fq.gz"].reads++;
+      } else {
+        const m = matchRead(a.s, allPrimers, settings);
+        if (m.status === "matched") {
+          await writeRecord(safeFileName(m.primer.name) + ".fq.gz", a, settings.trim, m);
+          counts.assigned++;
+        } else if (m.status === "ambiguous") {
+          await writeRecord("Ambiguous.fq.gz", a, false, null);
+          counts.ambiguous++;
+        } else {
+          await writeRecord("Undetermined.fq.gz", a, false, null);
+          counts.undetermined++;
         }
       }
-      processed++;
-      if(i%2500===0||i===total-1){
-        setProgress((i+1)/total*85);
-        $("runStatus").textContent=`Matching reads: ${(i+1).toLocaleString()} / ${total.toLocaleString()} (${((i+1)/total*100).toFixed(1)}%)`;
+
+      total++;
+      if (total % 500 === 0 || Date.now() - lastUpdate > 150) {
+        $("runStatus").textContent = `Streaming, matching and writing ${paired ? "read pairs" : "reads"}: ${total.toLocaleString()}...`;
         await tick();
+        lastUpdate = Date.now();
       }
     }
-    if(cancelRequested)throw new Error("Processing cancelled by user.");
-    $("runStatus").textContent="Compressing output FASTQ files...";await tick();
-    resultBlobs=[];
-    const keys=Object.keys(outputs);
-    for(let i=0;i<keys.length;i++){
-      const name=keys[i],blob=await gzipText(outputs[name]);
-      resultBlobs.push({name,blob,reads:stats[name].reads});
-      outputs[name]=null;
-      setProgress(85+(i+1)/Math.max(1,keys.length)*15);
-      await tick();
+
+    if (!total) throw new Error("The FASTQ file contains no reads.");
+    if (cancelRequested) throw new Error("Processing cancelled by user.");
+    if (r1Records !== total || (paired && r2Records !== total)) {
+      throw new Error(`Internal input-count audit failed: processed ${total} ${paired ? "pairs" : "reads"}, R1 records=${r1Records}, R2 records=${r2Records}. No output is declared complete.`);
     }
-    const summaryRows=[
-      ["Metric","Count"],
-      ["Total read pairs / reads",total],
-      ["Assigned read pairs / reads",counts.assigned],
-      ["Undetermined read pairs / reads",counts.undetermined],
-      ["Ambiguous read pairs / reads",counts.ambiguous],
-      ["Mode",paired?"Paired-end (R1=F, R2=R)":"Single-end"],
-      ["Trim leader + barcode + protective sequence",settings.trim?"Yes":"No"],
-      ["Maximum mismatches",settings.mm],
-      ["Protective bases 1",settings.p1],
-      ["Barcode length",settings.len],
-      ["Protective bases 2",settings.p2]
+    const classified = counts.assigned + counts.undetermined + counts.ambiguous;
+    if (classified !== total) {
+      throw new Error(`Internal classification audit failed: total=${total}, assigned+undetermined+ambiguous=${classified}. No output is declared complete.`);
+    }
+    const expectedOutputRecords = paired ? total * 2 : total;
+    const observedOutputRecords = [...sinks.values()].reduce((n, sink) => n + sink.reads, 0);
+    if (observedOutputRecords !== expectedOutputRecords) {
+      throw new Error(`Internal output-record audit failed: expected ${expectedOutputRecords} FASTQ records, but ${observedOutputRecords} were queued for output. No output is declared complete.`);
+    }
+
+    $("runStatus").textContent = "Finalizing compressed output files...";
+    await tick();
+    for (const sink of sinks.values()) {
+      await sink.close();
+      if(outputDirectoryHandle) resultFiles.push({ name: sink.filename, reads: sink.reads });
+      else resultFiles.push({ name: sink.filename, reads: sink.reads, blob: sink.blob });
+    }
+
+    // Independent read-back audit: reopen every completed output, decompress it,
+    // parse all FASTQ records and verify its record count before declaring success.
+    $("runStatus").textContent = "Verifying compressed output files and FASTQ record counts...";
+    await tick();
+    let verifiedOutputRecords = 0;
+    let existingOutputRecords = 0;
+    let verifiedNewOutputRecords = 0;
+    for (const sink of sinks.values()) {
+      let outputFile;
+      if (outputDirectoryHandle) {
+        const outputHandle = await outputDirectoryHandle.getFileHandle(sink.filename);
+        outputFile = await outputHandle.getFile();
+      } else {
+        outputFile = new File([sink.blob], sink.filename, { type: "application/gzip" });
+      }
+      let verifiedCount = 0;
+      for await (const _record of readFastqRecords(outputFile, `Output ${sink.filename}`)) verifiedCount++;
+      const expectedCombinedCount = (sink.priorReads || 0) + sink.reads;
+      if (verifiedCount !== expectedCombinedCount) {
+        throw new Error(`Output verification failed for ${sink.filename}: expected ${expectedCombinedCount} total records (existing ${sink.priorReads || 0} + new ${sink.reads}), but ${verifiedCount} valid FASTQ records were read back.`);
+      }
+      existingOutputRecords += sink.priorReads || 0;
+      verifiedNewOutputRecords += sink.reads;
+      verifiedOutputRecords += verifiedCount;
+    }
+    if (verifiedNewOutputRecords !== expectedOutputRecords) {
+      throw new Error(`Final output verification failed: expected ${expectedOutputRecords} newly generated FASTQ records, but verified ${verifiedNewOutputRecords}.`);
+    }
+
+    const rows = [
+      ["Metric", "Count"],
+      ["Total read pairs / reads", total],
+      ["R1 FASTQ records parsed", r1Records],
+      ["R2 FASTQ records parsed", paired ? r2Records : "N/A"],
+      ["Output FASTQ records queued", observedOutputRecords],
+      ["Pre-existing output FASTQ records preserved", existingOutputRecords],
+      ["Output FASTQ records independently read back (existing + new)", verifiedOutputRecords],
+      ["New output FASTQ records independently verified", verifiedNewOutputRecords],
+      ["Input/output record conservation audit", "PASS"],
+      ["Assigned read pairs / reads", counts.assigned],
+      ["Undetermined read pairs / reads", counts.undetermined],
+      ["Ambiguous read pairs / reads", counts.ambiguous],
+      ["Mode", paired ? "Paired-end (either mate may be F or R; complementary same-sample pair required)" : "Single-end (each read searched against all F/R primers)"],
+      ["Trim upstream sequence + barcode + second protective sequence", settings.trim ? "Yes" : "No"],
+      ["Trim default", "No (preserve original reads)"],
+      ["Recognition signature length (nt)", settings.sigLen],
+      ["Maximum mismatches", settings.mm],
+      ["Primer 5′ leader (not matched in reads)", settings.p1],
+      ["Barcode length", settings.len],
+      ["Protective bases 2", settings.p2]
     ];
-    for(const x of resultBlobs)summaryRows.push([x.name,x.reads]);
-    const csv=summaryRows.map(r=>r.map(csvEscape).join(",")).join("\r\n");
-    const params=`FASTQ Demultiplexer parameters\nFASTQ output compression: gzip (.fq.gz)\nMode: ${paired?"Paired-end (R1=F, R2=R)":"Single-end"}\nProtective bases 1: ${settings.p1}\nBarcode length: ${settings.len}\nProtective bases 2: ${settings.p2}\nMaximum mismatches (recognition signature only): ${settings.mm}\nRecognition signature length: ${settings.sigLen} nt\nMatching starts after 5′ leader: ${settings.p1 || "(none)"}\nReverse-complement recognition: disabled; primers are matched in the supplied 5′→3′ orientation\nSearch start offset: 0-${settings.offset}\nTrim only leader + barcode + second protective sequence: ${settings.trim}\nTotal reads/pairs: ${total}\nAssigned: ${counts.assigned}\nUndetermined: ${counts.undetermined}\nAmbiguous: ${counts.ambiguous}\n\nPrimers:\n${v.enriched.map(p=>`${p.name}\t${p.seq}`).join("\n")}\n`;
-    resultBlobs.push({name:"Demultiplexing_Summary.csv",blob:new Blob([csv],{type:"text/csv;charset=utf-8"}),reads:null});
-    resultBlobs.push({name:"Parameters.txt",blob:new Blob([params],{type:"text/plain;charset=utf-8"}),reads:null});
-    resultSummary={total,counts,paired};
+    for (const f of resultFiles) rows.push([f.name, f.reads]);
+    const csv = rows.map(r => r.map(csvEscape).join(",")).join("\r\n");
+    const params = `FASTQ Demultiplexer parameters
+R1: ${f1.name}
+${paired ? "R2: " + f2.name + "\n" : ""}Output destination: ${outputDirectoryHandle ? outputDirectoryHandle.name : "Browser downloads (small-file mode)"}
+Input: streaming GZIP decompression and FASTQ parsing
+Output: GZIP-compressed FASTQ; existing same-named files in selected folder are appended as concatenated GZIP members
+Mode: ${paired ? "Paired-end (R1/R2 each searched against all F/R primers; one F + one R from same sample required, either orientation)" : "Single-end (each read searched against all F/R primers; routed by unique primer match)"}
+Protective bases 1: ${settings.p1}
+Barcode length: ${settings.len}
+Protective bases 2: ${settings.p2}
+Recognition signature length: ${settings.sigLen} nt
+Maximum mismatches: ${settings.mm}
+Search: full signature anywhere in read; no 5′ leader anchor
+Trim upstream sequence + barcode + second protective sequence: ${settings.trim}
+Input/output record conservation audit: PASS
+Pre-existing output records preserved: ${existingOutputRecords}
+Combined output records independently read back: ${verifiedOutputRecords}
+New output records independently verified: ${verifiedNewOutputRecords}
+R1 FASTQ records parsed: ${r1Records}
+R2 FASTQ records parsed: ${paired ? r2Records : "N/A"}
+Output FASTQ records queued: ${observedOutputRecords}
+Total reads/pairs: ${total}
+Assigned: ${counts.assigned}
+Undetermined: ${counts.undetermined}
+Ambiguous: ${counts.ambiguous}
+
+Primers:
+${v.enriched.map(p => `${p.name}\t${p.seq}`).join("\n")}
+`;
+    await writeSmallTextFile("Demultiplexing_Summary.csv", csv);
+    await writeSmallTextFile("Parameters.txt", params);
+    resultFiles.push({ name: "Demultiplexing_Summary.csv", reads: null });
+    resultFiles.push({ name: "Parameters.txt", reads: null });
+    resultSummary = { total, counts, paired };
     showResults();
-    $("runStatus").textContent=`Completed. ${counts.assigned.toLocaleString()} read${paired?" pairs":""} assigned successfully.`;
     setProgress(100);
-  }catch(e){
-    $("runStatus").innerHTML=`<span style="color:var(--red)">${escapeHtml(e.message)}</span>`;
-    if(!String(e.message).includes("cancelled"))console.error(e);
-  }finally{runBtn.disabled=false;$("cancelBtn").disabled=true;}
+    if(!outputDirectoryHandle){
+      resultFiles.forEach(f=>{if(f.blob)downloadBlob(f.blob,f.name);});
+      $("runStatus").textContent = `Completed. ${counts.assigned.toLocaleString()} ${paired ? "read pairs" : "reads"} assigned. Output files were sent to your browser downloads.`;
+    } else {
+      $("runStatus").textContent = `Completed. ${counts.assigned.toLocaleString()} ${paired ? "read pairs" : "reads"} assigned. Files saved in "${outputDirectoryHandle.name}".`;
+    }
+  } catch (e) {
+    for (const sink of sinks.values()) {
+      try { await sink.abort(e); } catch (_) {}
+    }
+    $("runStatus").innerHTML = `<span style="color:var(--red)">${escapeHtml(e.message || String(e))}</span>`;
+    console.error("FASTQ demultiplexing error:", e);
+  } finally {
+    for (const it of iterators) { try { await it.return(); } catch (_) {} }
+    runBtn.disabled = false;
+    $("cancelBtn").disabled = true;
+  }
 });
-function showResults(){
+function showResults() {
   $("resultsCard").classList.remove("hidden");
-  const c=resultSummary.counts,t=resultSummary.total;
-  $("summaryArea").innerHTML=`<div class="grid">
-    <div class="notice"><b>Total ${resultSummary.paired?"read pairs":"reads"}</b><br>${t.toLocaleString()}</div>
-    <div class="notice success"><b>Assigned</b><br>${c.assigned.toLocaleString()} (${(c.assigned/t*100).toFixed(2)}%)</div>
-    <div class="notice warning"><b>Undetermined</b><br>${c.undetermined.toLocaleString()} (${(c.undetermined/t*100).toFixed(2)}%)</div>
-    <div class="notice error"><b>Ambiguous</b><br>${c.ambiguous.toLocaleString()} (${(c.ambiguous/t*100).toFixed(2)}%)</div>
-  </div>`;
-  $("individualFiles").innerHTML=`<table><thead><tr><th>Output file</th><th>Reads</th><th>Download</th></tr></thead><tbody>${resultBlobs.map((x,i)=>`<tr><td>${escapeHtml(x.name)}</td><td>${x.reads===null?"—":x.reads.toLocaleString()}</td><td><button class="btn secondary" data-download="${i}" style="padding:6px 10px">Download</button></td></tr>`).join("")}</tbody></table>`;
-  $("individualFiles").querySelectorAll("button[data-download]").forEach(b=>b.addEventListener("click",()=>{const x=resultBlobs[Number(b.dataset.download)];downloadBlob(x.blob,x.name);}));
+  const c = resultSummary.counts, t = resultSummary.total;
+  $("summaryArea").innerHTML = `<div class="grid">
+    <div class="notice"><b>Total ${resultSummary.paired ? "read pairs" : "reads"}</b><br>${t.toLocaleString()}</div>
+    <div class="notice success"><b>Assigned</b><br>${c.assigned.toLocaleString()} (${(c.assigned / t * 100).toFixed(2)}%)</div>
+    <div class="notice warning"><b>Undetermined</b><br>${c.undetermined.toLocaleString()} (${(c.undetermined / t * 100).toFixed(2)}%)</div>
+    <div class="notice error"><b>Ambiguous</b><br>${c.ambiguous.toLocaleString()} (${(c.ambiguous / t * 100).toFixed(2)}%)</div>
+  </div>
+  <div class="notice success">Input/output record conservation audit: <b>PASS</b>. Every parsed input read (or read pair) was written to exactly one output category. Existing output records, when present, were preserved; the complete combined GZIP files were reopened, decompressed and FASTQ-parsed successfully. ${outputDirectoryHandle ? `Output saved directly to folder: <b>${escapeHtml(outputDirectoryHandle.name)}</b>` : "Small-file output downloaded by the browser."}</div>`;
+  $("individualFiles").innerHTML = `<table><thead><tr><th>Output file</th><th>Reads</th><th>Status</th></tr></thead><tbody>
+    ${resultFiles.map(x => `<tr><td>${escapeHtml(x.name)}</td><td>${x.reads === null ? "—" : x.reads.toLocaleString()}</td><td>${x.blob ? `<a href="${URL.createObjectURL(x.blob)}" download="${escapeHtml(x.name)}">Download</a>` : `<span class="pill">Saved locally</span>`}</td></tr>`).join("")}
+  </tbody></table>`;
+  $("downloadZipBtn").disabled = true;
+  $("downloadZipBtn").textContent = "ZIP not available";
+  $("downloadZipBtn").title = "Download individual output files from the table.";
 }
-$("downloadZipBtn").addEventListener("click",async()=>{
-  if(!resultBlobs.length)return;
-  if(typeof JSZip==="undefined"){alert("The ZIP library could not be loaded. You can still download files individually.");return;}
-  const btn=$("downloadZipBtn");btn.disabled=true;btn.textContent="Preparing ZIP...";
-  try{
-    const zip=new JSZip();
-    for(const f of resultBlobs)zip.file(f.name,f.blob,{binary:true});
-    const blob=await zip.generateAsync({type:"blob",compression:"STORE"},meta=>{$("runStatus").textContent=`Preparing ZIP: ${meta.percent.toFixed(0)}%`;});
-    downloadBlob(blob,"FASTQ_Demultiplexed.zip");
-    $("runStatus").textContent="ZIP archive is ready.";
-  }catch(e){alert("Could not create ZIP: "+e.message);}
-  finally{btn.disabled=false;btn.textContent="Download all results (.zip)";}
-});
+
 </script>
 </body>
 </html>
