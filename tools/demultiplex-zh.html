@@ -178,12 +178,12 @@ xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
       </div>
       <div class="field">
         <label for="barcodeLength">Barcode length (nt)</label>
-        <input id="barcodeLength" type="number" min="1" max="40" value="6">
+        <input id="barcodeLength" type="number" min="4" max="12" value="6">
       </div>
       <div class="field">
         <label for="recognitionLength">Recognition signature length (nt)</label>
-        <input id="recognitionLength" type="number" min="6" max="24" step="1" value="24">
-        <small>Measured from the first barcode base. Choose any integer from 6 to 24 nt. The default is 24 nt.</small>
+        <input id="recognitionLength" type="number" min="6" max="24" step="1" value="18">
+        <small>Measured from the first barcode base. Choose any integer from 6 to 24 nt. The default is 18 nt.</small>
       </div>
       <div class="field">
         <label for="prefix2">Protective bases (after barcode)</label>
@@ -246,16 +246,21 @@ xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
     <p class="help">The ZIP contains compressed FASTQ files, a CSV summary and the parameters used. Individual download links are also provided below.</p>
   </section>
 </main>
-<footer>Copyright © 2024-<span id="year"></span> The Qingquan Xiao Lab<br><a href="../index-zh.html">Back to Lab Homepage</a></footer>
+
+<footer>
+  Copyright © 2024-<span id="year"></span> The Qingquan Xiao Lab<br>
+  <a href="../index-zh.html">Back to Lab Homepage</a>
+</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
 <script>
 "use strict";
 
-const $=id=>document.getElementById(id);
-$('year').textContent=new Date().getFullYear();
-
 const $ = id => document.getElementById(id);
+document.getElementById('year').textContent = new Date().getFullYear();
+
+
 let parsedPrimers = [];
 let cancelRequested = false;
 let resultBlobs = [];
@@ -287,7 +292,7 @@ function parsePrimerText(text){
 function getSettings(){
   const p1=cleanSeq($("prefix1").value),p2=cleanSeq($("prefix2").value);
   const len=Number($("barcodeLength").value),sigLen=Number($("recognitionLength").value),mm=Number($("maxMismatch").value);
-  if(!Number.isInteger(len)||len<1||len>40) throw new Error("Barcode length must be an integer from 1 to 40.");
+  if(!Number.isInteger(len)||len<4||len>12) throw new Error("Barcode length must be an integer from 4 to 12.");
   if(!Number.isInteger(sigLen)||sigLen<6||sigLen>24) throw new Error("Recognition signature length must be an integer from 6 to 24.");
   if(sigLen<len) throw new Error("Recognition signature length cannot be shorter than the barcode length.");
   if(!Number.isInteger(mm)||mm<0||mm>5||mm>sigLen) throw new Error("Maximum mismatches must be an integer from 0 to 5 and cannot exceed the recognition signature length.");
