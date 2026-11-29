@@ -125,7 +125,12 @@ footer{
   <div class="hero-inner">
     <div class="eyebrow">ONLINE TOOLS · THE QINGQUAN XIAO LAB</div>
     <h1>FASTQ Demultiplexer</h1>
-    <p class="intro">Demultiplex pooled amplicon reads using a configurable 6–24 nt recognition signature. Large-file mode writes output directly to a folder you authorize (Chrome / Edge required).</p>
+    <p class="intro">
+  Demultiplex pooled amplicon sequencing reads using barcode primers. 
+  Large-file mode writes output directly to a user-selected local directory (Chrome or Edge required). 
+  If compressed FASTQ (.gz) files cause processing errors, try decompressing and recompressing them using 
+  <code>zcat input.fq.gz | gzip &gt; output.fq.gz</code>.
+</p>
     <div class="security-notice">🔒 Privacy: Sequencing data are processed entirely within your browser and are never uploaded to or transmitted to any server.</div>
   </div>
 </div>
@@ -227,7 +232,7 @@ xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
 
   <section class="card">
     <h2>5. Run demultiplexing</h2>
-    <div class="notice warning">FASTQ inputs are read incrementally and .gz files are decompressed in a streaming pipeline. Files with a combined input size up to 5 MB are offered as browser downloads unless an output folder is selected. If the combined input size exceeds 5 MB, choose an output folder. In folder mode, existing same-named .fq.gz files are preserved and new reads are appended as additional GZIP members; this supports processing a large dataset in multiple batches. Keep this tab open until processing and verification finish.</div>
+    <div class="notice warning">FASTQ inputs are read incrementally and .gz files are decompressed in a streaming pipeline. Files with a combined input size up to 5 MB are offered as browser downloads unless an output folder is selected. If the combined input size exceeds 5 MB, choose an output folder. In folder mode, existing same-named .fq.gz files are streamed through decompression and recompressed together with new reads into one standard GZIP stream. The previous file is replaced only after the new stream is closed successfully. Keep this tab open until processing and verification finish.</div>
     <div class="field" style="margin:12px 0">
       <label>Output folder (required only when combined input size exceeds 5 MB)</label>
       <div class="actions" style="margin-top:6px">
@@ -252,7 +257,7 @@ xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
     </div>
     <h3>Individual files</h3>
     <div id="individualFiles" class="table-wrap"></div>
-    <p class="help">For every completed run, the program checks: total = assigned + undetermined + ambiguous; and newly generated output FASTQ records = input records (SE) or 2 × read pairs (PE). In append mode, each existing GZIP FASTQ is also read back and verified together with the newly appended records.</p>
+    <p class="help">For every completed run, the program checks: total = assigned + undetermined + ambiguous; and newly generated output FASTQ records = input records (SE) or 2 × read pairs (PE). In folder mode, each existing GZIP FASTQ is validated, streamed into a single-member replacement GZIP stream with new records, and the complete result is read back and verified.</p>
   </section>
 </main>
 
@@ -541,27 +546,67 @@ function recordText(r,trim,match){
   return `${r.h}\n${s}\n${r.plus}\n${q}\n`;
 }
 function safeFileName(s){return s.replace(/[^A-Za-z0-9_.-]/g,"_");}
-// Folder mode appends a new GZIP member to an existing .fq.gz file. GZIP
-// explicitly permits concatenated members; decompression returns the combined
-// FASTQ stream. Existing content is preserved and counted before appending.
+// Folder mode uses a single-member GZIP rewrite rather than concatenating GZIP
+// members. Existing output is validated, streamed through decompression, then
+// recompressed with the new records. FileSystemWritableFileStream commits the
+// replacement only when the compression pipeline closes successfully.
 async function createGzipFileSink(filename) {
   if (!outputDirectoryHandle) throw new Error("Choose an output folder before starting.");
-  if (!("CompressionStream" in window)) throw new Error("Streaming GZIP compression requires current Chrome or Edge.");
+  if (!("CompressionStream" in window) || !("DecompressionStream" in window)) {
+    throw new Error("Streaming GZIP compression/decompression requires a current Chrome or Edge browser.");
+  }
   const handle = await outputDirectoryHandle.getFileHandle(filename, { create: true });
   const existingFile = await handle.getFile();
   let priorReads = 0;
   if (existingFile.size > 0) {
     const head = new Uint8Array(await existingFile.slice(0, 2).arrayBuffer());
     if (head.length !== 2 || head[0] !== 0x1f || head[1] !== 0x8b) {
-      throw new Error(`Cannot append to ${filename}: an existing non-GZIP or invalid file has that name. Rename or move it before running.`);
+      throw new Error(`Cannot update ${filename}: an existing file with this name is not GZIP. It has not been changed; rename or move it before running.`);
     }
-    for await (const _record of readFastqRecords(existingFile, `Existing output ${filename}`)) priorReads++;
+    // Validate the complete old FASTQ before opening a replacement stream.
+    try {
+      for await (const _record of readFastqRecords(existingFile, `Existing output ${filename}`)) priorReads++;
+    } catch (e) {
+      throw new Error(`Cannot safely append to existing ${filename}: ${e.message}. The existing file has not been changed. Keep a backup and use a fresh output folder or repair the file first.`);
+    }
   }
-  const fileWritable = await handle.createWritable({ keepExistingData: true });
-  if (existingFile.size > 0) await fileWritable.seek(existingFile.size);
+
+  // createWritable() stages changes; the original file remains intact until close.
+  const fileWritable = await handle.createWritable();
   const gzip = new CompressionStream("gzip");
   const pipeDone = gzip.readable.pipeTo(fileWritable);
   const writer = gzip.writable.getWriter();
+  const encoder = new TextEncoder();
+  let priorLastByte = null;
+
+  try {
+    if (existingFile.size > 0) {
+      const oldStream = existingFile.stream().pipeThrough(new DecompressionStream("gzip"));
+      const oldReader = oldStream.getReader();
+      try {
+        while (true) {
+          const { value, done } = await oldReader.read();
+          if (done) break;
+          if (value && value.length) {
+            priorLastByte = value[value.length - 1];
+            await writer.write(value);
+          }
+        }
+      } finally {
+        try { oldReader.releaseLock(); } catch (_) {}
+      }
+      // FASTQ records are line based. Add a delimiter only if the old file
+      // did not end with LF, avoiding accidental blank records.
+      if (priorLastByte !== null && priorLastByte !== 0x0a) {
+        await writer.write(encoder.encode("\n"));
+      }
+    }
+  } catch (e) {
+    try { await writer.abort(e); } catch (_) {}
+    try { await pipeDone; } catch (_) {}
+    throw new Error(`Could not stream existing ${filename} into the replacement GZIP file: ${e.message || e}. The original file should remain unchanged.`);
+  }
+
   return {
     filename, writer, pipeDone, buffer: "", reads: 0, priorReads, closed: false,
     async add(record) {
@@ -573,7 +618,7 @@ async function createGzipFileSink(filename) {
       if (!this.buffer) return;
       const chunk = this.buffer;
       this.buffer = "";
-      await this.writer.write(new TextEncoder().encode(chunk));
+      await this.writer.write(encoder.encode(chunk));
     },
     async close() {
       if (this.closed) return;
@@ -796,7 +841,7 @@ $("runBtn").addEventListener("click", async () => {
       ["R1 FASTQ records parsed", r1Records],
       ["R2 FASTQ records parsed", paired ? r2Records : "N/A"],
       ["Output FASTQ records queued", observedOutputRecords],
-      ["Pre-existing output FASTQ records preserved", existingOutputRecords],
+      ["Pre-existing output FASTQ records carried forward", existingOutputRecords],
       ["Output FASTQ records independently read back (existing + new)", verifiedOutputRecords],
       ["New output FASTQ records independently verified", verifiedNewOutputRecords],
       ["Input/output record conservation audit", "PASS"],
@@ -818,7 +863,7 @@ $("runBtn").addEventListener("click", async () => {
 R1: ${f1.name}
 ${paired ? "R2: " + f2.name + "\n" : ""}Output destination: ${outputDirectoryHandle ? outputDirectoryHandle.name : "Browser downloads (small-file mode)"}
 Input: streaming GZIP decompression and FASTQ parsing
-Output: GZIP-compressed FASTQ; existing same-named files in selected folder are appended as concatenated GZIP members
+Output: single-member GZIP-compressed FASTQ; existing same-named files are streamed, merged, and safely rewritten
 Mode: ${paired ? "Paired-end (R1/R2 each searched against all F/R primers; one F + one R from same sample required, either orientation)" : "Single-end (each read searched against all F/R primers; routed by unique primer match)"}
 Protective bases 1: ${settings.p1}
 Barcode length: ${settings.len}
@@ -876,7 +921,7 @@ function showResults() {
     <div class="notice warning"><b>Undetermined</b><br>${c.undetermined.toLocaleString()} (${(c.undetermined / t * 100).toFixed(2)}%)</div>
     <div class="notice error"><b>Ambiguous</b><br>${c.ambiguous.toLocaleString()} (${(c.ambiguous / t * 100).toFixed(2)}%)</div>
   </div>
-  <div class="notice success">Input/output record conservation audit: <b>PASS</b>. Every parsed input read (or read pair) was written to exactly one output category. Existing output records, when present, were preserved; the complete combined GZIP files were reopened, decompressed and FASTQ-parsed successfully. ${outputDirectoryHandle ? `Output saved directly to folder: <b>${escapeHtml(outputDirectoryHandle.name)}</b>` : "Small-file output downloaded by the browser."}</div>`;
+  <div class="notice success">Input/output record conservation audit: <b>PASS</b>. Every parsed input read (or read pair) was written to exactly one output category. Existing output records, when present, were streamed into a replacement single-member GZIP file; the complete result was reopened, decompressed and FASTQ-parsed successfully. ${outputDirectoryHandle ? `Output saved directly to folder: <b>${escapeHtml(outputDirectoryHandle.name)}</b>` : "Small-file output downloaded by the browser."}</div>`;
   $("individualFiles").innerHTML = `<table><thead><tr><th>Output file</th><th>Reads</th><th>Status</th></tr></thead><tbody>
     ${resultFiles.map(x => `<tr><td>${escapeHtml(x.name)}</td><td>${x.reads === null ? "—" : x.reads.toLocaleString()}</td><td>${x.blob ? `<a href="${URL.createObjectURL(x.blob)}" download="${escapeHtml(x.name)}">Download</a>` : `<span class="pill">Saved locally</span>`}</td></tr>`).join("")}
   </tbody></table>`;
