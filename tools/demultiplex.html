@@ -35,6 +35,33 @@ a:hover{text-decoration:underline}
   padding:5px 12px;color:var(--navy);border:1px solid var(--line);
   border-radius:18px;font-size:13px;font-weight:700;white-space:nowrap
 }
+
+.header-nav{display:flex;align-items:center;gap:22px;margin-left:auto}
+.nav-tools{position:relative;display:flex;align-items:center}
+.nav-tools-trigger{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 2px;border:0;
+  background:transparent;color:#0784df;font:inherit;font-size:16px;font-weight:650;
+  cursor:pointer
+}
+.nav-tools-trigger span{font-size:12px;color:var(--muted)}
+.nav-tools-trigger:hover,
+.nav-tools-trigger:active{
+  background:transparent!important;color:#0784df!important;
+}
+.nav-tools-trigger:focus-visible,.nav-tools-menu a:focus-visible{outline:2px solid #0784df;outline-offset:3px;border-radius:4px}
+.nav-tools-menu{
+  position:absolute;right:0;top:calc(100% + 10px);width:220px;padding:7px;
+  background:#fff;border:1px solid var(--line);border-radius:8px;
+  box-shadow:0 12px 32px rgba(23,59,94,.14);z-index:30
+}
+.nav-tools-menu[hidden]{display:none}
+.nav-tools-menu a{
+  display:block;padding:9px 11px;border-radius:5px;color:var(--navy);
+  font-size:13px;font-weight:600;white-space:nowrap
+}
+.nav-tools-menu a:hover{background:transparent;color:var(--navy);text-decoration:none}
+.home-link:hover{background:transparent;color:var(--navy);text-decoration:none}
+
 .hero{background:linear-gradient(135deg,#f4f8fb,#fff 72%);border-bottom:1px solid var(--line)}
 .hero-inner{max-width:var(--max-width);margin:auto;padding:43px 28px 34px}
 .eyebrow{margin:0 0 9px;color:var(--blue);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
@@ -102,14 +129,19 @@ footer{
   background:#fff;border-top:1px solid var(--line)
 }
 @media(max-width:760px){
-  .header-inner{min-height:62px;padding:10px 20px}
+  .header-inner{min-height:62px;padding:10px 20px;gap:12px}
+  .header-nav{gap:13px}
   .hero-inner{padding:34px 20px 28px}
   main{padding:18px 20px 38px}
   .card{padding:19px}
   .grid{grid-template-columns:1fr}
 }
 @media(max-width:420px){
-  .header-inner{align-items:flex-start;flex-direction:column;gap:6px}
+  .header-inner{align-items:center;flex-direction:row;flex-wrap:wrap;gap:10px}
+  .header-nav{gap:10px}
+  .brand{font-size:16px}
+  .home-link{font-size:11px;padding:4px 9px}
+  .nav-tools-menu{left:0;right:auto;width:min(220px,calc(100vw - 30px))}
 }
 </style>
 </head>
@@ -117,7 +149,22 @@ footer{
 <header class="site-header">
   <div class="header-inner">
     <a class="brand" href="../index.html">The Qingquan Xiao Lab</a>
-    <a class="home-link" href="../index.html">← Back to Lab Homepage</a>
+    <nav class="header-nav" aria-label="Lab tools navigation">
+      <div class="nav-tools">
+      <button class="nav-tools-trigger" type="button" aria-haspopup="true" aria-expanded="false">Tools <span aria-hidden="true">▾</span></button>
+      <div class="nav-tools-menu" role="menu" hidden>
+        <a role="menuitem" href="./random-sequence.html">Random Seq</a>
+        <a role="menuitem" href="./demultiplex.html">Demultiplex</a>
+        <a role="menuitem" href="./amplicon-analysis.html">Amplicon</a>
+        <a role="menuitem" href="./sequence-alignment.html">Alignment</a>
+        <a role="menuitem" href="./grna-sequence-tools.html">gRNA Design</a>
+        <a role="menuitem" href="./dna-sequence-analyzer.html">DNA Analyzer</a>
+        <a role="menuitem" href="./sequence-utilities.html">Sequence</a>
+        <a role="menuitem" href="./primer-design.html">Primer</a>
+      </div>
+    </div>
+      <a class="home-link" href="../index.html">← Back to Lab Homepage</a>
+    </nav>
   </div>
 </header>
 
@@ -262,7 +309,7 @@ xxx-S1-R,GATCATCGGTGGACcaccatcttaacccttccctg</div>
 </main>
 
 <footer>
-  Copyright © 2024-<span id="year"></span> The Qingquan Xiao Lab<br>
+  Copyright © 2024-<span id="year">2026</span> The Qingquan Xiao Lab<br>
   <a href="../index.html">Back to Lab Homepage</a>
 </footer>
 
@@ -931,5 +978,24 @@ function showResults() {
 }
 
 </script>
+<script>
+(()=>{
+  const navTools=document.querySelector('.nav-tools');
+  if(!navTools)return;
+  const trigger=navTools.querySelector('.nav-tools-trigger');
+  const menu=navTools.querySelector('.nav-tools-menu');
+  const closeMenu=()=>{menu.hidden=true;trigger.setAttribute('aria-expanded','false');};
+  trigger.addEventListener('click',()=>{
+    const opening=menu.hidden;
+    menu.hidden=!opening;
+    trigger.setAttribute('aria-expanded',String(opening));
+  });
+  document.addEventListener('click',event=>{if(!navTools.contains(event.target))closeMenu();});
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!menu.hidden){closeMenu();trigger.focus();}
+  });
+})();
+</script>
+<script>document.getElementById("year").textContent = new Date().getFullYear();</script>
 </body>
 </html>
