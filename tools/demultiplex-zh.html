@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Browser-based barcode demultiplexing for FASTQ and FASTQ.gz files.">
 <meta name="theme-color" content="#173b5e">
-<title>FASTQ Demultiplexer | The Qingquan Xiao Lab</title>
+<title>FASTQ Demultiplex | The Qingquan Xiao Lab</title>
+
+<!-- XIAO Lab Favicon -->
+<link rel="icon" href="../images/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="../images/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../images/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../images/apple-touch-icon.png">
+  
 <style>
 :root{
   --navy:#173b5e;--blue:#2d648d;--ink:#263442;--muted:#647484;
@@ -171,7 +178,7 @@ footer{
 <div class="hero">
   <div class="hero-inner">
     <div class="eyebrow">ONLINE TOOLS · THE QINGQUAN XIAO LAB</div>
-    <h1>FASTQ Demultiplexer</h1>
+    <h1>FASTQ Demultiplex</h1>
     <p class="intro">
   Demultiplex pooled amplicon sequencing reads using barcode primers. 
   Large-file mode writes output directly to a user-selected local directory (Chrome or Edge required). 
@@ -906,7 +913,7 @@ $("runBtn").addEventListener("click", async () => {
     ];
     for (const f of resultFiles) rows.push([f.name, f.reads]);
     const csv = rows.map(r => r.map(csvEscape).join(",")).join("\r\n");
-    const params = `FASTQ Demultiplexer parameters
+    const params = `FASTQ Demultiplex parameters
 R1: ${f1.name}
 ${paired ? "R2: " + f2.name + "\n" : ""}Output destination: ${outputDirectoryHandle ? outputDirectoryHandle.name : "Browser downloads (small-file mode)"}
 Input: streaming GZIP decompression and FASTQ parsing
