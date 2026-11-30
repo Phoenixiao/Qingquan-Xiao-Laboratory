@@ -101,6 +101,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid #c8d9e7;border-color:v
 .small{display:block;margin-top:5px;color:var(--muted);font-size:12px;line-height:1.55;font-weight:400}
 .inline{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
 .inline .field{flex:1;min-width:150px}
+/* Alignment and quality settings: 3 columns on desktop */
+.alignment-settings .inline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.alignment-settings .inline .field{min-width:0;flex:none;margin-bottom:0}
 button{
   border:1px solid var(--navy);border-radius:5px;padding:9px 15px;
   background:var(--navy);color:#fff;font-size:13px;font-weight:650;cursor:pointer
@@ -118,6 +121,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .status.error,.error{color:var(--red)}
 .status.success,.success{color:var(--green)}
 .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0}
+.editing-outcomes-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.nucleotide-table{width:max-content;min-width:100%}
+.nucleotide-table th:first-child,.nucleotide-table td:first-child{position:sticky;left:0;z-index:1;background:#f5f8fb;white-space:nowrap}
+.nucleotide-table td{white-space:nowrap;font-variant-numeric:tabular-nums}
 .stat{background:#f4f7fa;border:1px solid var(--line);padding:11px;border-radius:7px;min-width:0}
 .stat b{display:block;font-size:20px;color:var(--navy);font-variant-numeric:tabular-nums}
 .stat span{font-size:12px;color:var(--muted)}
@@ -143,6 +150,7 @@ footer{
   background:#fff;border-top:1px solid var(--line)
 }
 @media(max-width:760px){
+  .alignment-settings .inline{grid-template-columns:repeat(2,minmax(0,1fr))}
   .header-inner{min-height:62px;padding:10px 20px;gap:12px}
   .header-nav{gap:13px}
   .hero-inner{padding:34px 20px 28px}
@@ -153,6 +161,8 @@ footer{
   .result-grid{grid-template-columns:1fr}
 }
 @media(max-width:480px){
+  .alignment-settings .inline{grid-template-columns:1fr}
+  .editing-outcomes-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .header-inner{align-items:center;flex-wrap:wrap}
   .brand{font-size:16px}
   .header-nav{gap:10px}
@@ -174,7 +184,7 @@ footer{
         <a role="menuitem" href="./amplicon-analysis.html">Amplicon</a>
         <a role="menuitem" href="./sequence-alignment.html">Alignment</a>
         <a role="menuitem" href="./grna-sequence-tools.html">gRNA Design</a>
-        <a role="menuitem" href="./dna-sequence-analyzer.html">DNA Analysis</a>
+        <a role="menuitem" href="./dna-sequence-analyzer.html">DNA Analyzer</a>
         <a role="menuitem" href="./sequence-utilities.html">Sequence</a>
         <a role="menuitem" href="./primer-design.html">Primer</a>
       </div>
@@ -196,13 +206,13 @@ footer{
 <h2>1. Input sequences</h2>
 <div class="grid">
  <div class="field"><label for="reference">Amplicon reference sequence</label><textarea id="reference" spellcheck="false" placeholder="Paste the full amplicon reference sequence (FASTA header is allowed)"></textarea><div class="small">DNA sequence; whitespace and FASTA headers are ignored.</div></div>
- <div class="field"><label for="target">Target / sgRNA sequence</label><textarea id="target" spellcheck="false" placeholder="Paste target sequence (10–60 nt)"></textarea><div class="small">Must occur uniquely in the reference, in either orientation. Enter the guide sequence without PAM.</div></div>
+ <div class="field"><label for="target">Target / sgRNA sequence</label><textarea id="target" spellcheck="false" placeholder="Paste target sequence (10–100 nt)"></textarea><div class="small">Must occur uniquely in the reference, in either orientation. Enter the guide sequence without PAM.</div></div>
 </div>
 <div class="field"><label for="analysisMode">Read analysis mode</label><select id="analysisMode"><option value="single" selected>Single-end analysis (default)</option><option value="merge">Paired-end merging (optional; requires R1 + R2)</option></select><div class="small">A single uploaded FASTQ is always analyzed as SE, whether its filename ends in -F or -R. A file identified as -R is reverse-complemented and its quality array is reversed. Select paired-end merging only when both mates are available.</div></div>
 <div class="grid"><div class="field"><label for="fastq">FASTQ file / R1 (required)</label><input id="fastq" type="file" accept=".fq,.fastq,.fq.gz,.fastq.gz,.gz"></div><div class="field"><label for="fastqR2">R2 FASTQ file (optional; required for PE mode)</label><input id="fastqR2" type="file" accept=".fq,.fastq,.fq.gz,.fastq.gz,.gz"></div></div>
 <div class="small">Supports .fq, .fastq, .fq.gz and .fastq.gz. Single-file SE mode accepts either -F or -R filenames. For -R files, both sequence and quality are reversed into reference orientation. In PE mode, upload R1 and R2 together.</div>
 </section>
-<section class="panel">
+<section class="panel alignment-settings">
 <h2>2. Alignment and quality settings</h2>
 <div class="inline">
  <div class="field"><label for="leftFlank">Left reference flank (nt)</label><input id="leftFlank" type="number" min="0" max="120" step="1" value="20"></div><div class="field"><label for="rightFlank">Right reference flank (nt)</label><input id="rightFlank" type="number" min="0" max="120" step="1" value="20"></div>
@@ -244,7 +254,7 @@ footer{
 
 <div class="small" style="margin-top:8px">Raw downloads retain every accepted allele. Additional cutoff downloads retain alleles with frequency ≥ the user-defined custom output cutoff; the web display threshold is independent. The cutoff is applied to allele patterns, while reported frequencies retain the original accepted-read denominator.</div>
 </section>
-<section class="panel" id="outputPanel" hidden><h2>4. Plotting alignment preview</h2><pre class="result" id="preview"></pre><h3>Nucleotide frequency table</h3><div class="small">Columns are ordered for downstream plotting: Position, Reference, A/C/G/T/N/Deletion counts, Uncovered, Covered_reads, then A/C/G/T/N/Deletion percentages. Percentages use Covered_reads at that position. Insertions are reported separately at inter-base boundaries.</div><div class="tablewrap"><table><thead><tr><th>Position</th><th>Reference</th><th>A</th><th>C</th><th>G</th><th>T</th><th>N</th><th>Deletion</th><th>Uncovered</th><th>Covered_reads</th><th>%A</th><th>%C</th><th>%G</th><th>%T</th><th>%N</th><th>%Deletion</th></tr></thead><tbody id="nucTable"></tbody></table></div><h3>Editing outcomes in the analysis window</h3><div class="stats" id="indelStats"></div><div class="small">Indels = reads with ≥1 insertion OR ≥1 deletion in the analysis window. Reads carrying both are counted once in the combined Indels percentage.</div></section>
+<section class="panel" id="outputPanel" hidden><h2>4. Plotting alignment preview</h2><pre class="result" id="preview"></pre><h3>Nucleotide frequency table</h3><div class="small">Positions are arranged as columns; rows show the reference base, A/C/G/T/N and deletion counts, uncovered reads, covered reads, and nucleotide percentages. Percentages use Covered_reads at each position. Insertions are reported separately at inter-base boundaries.</div><div class="tablewrap"><table><thead><tr><th>Position</th><th>Reference</th><th>A</th><th>C</th><th>G</th><th>T</th><th>N</th><th>Deletion</th><th>Uncovered</th><th>Covered_reads</th><th>%A</th><th>%C</th><th>%G</th><th>%T</th><th>%N</th><th>%Deletion</th></tr></thead><tbody id="nucTable"></tbody></table></div><h3>Editing outcomes in the analysis window</h3><div class="stats" id="indelStats"></div><div class="small">Indels = reads with ≥1 insertion OR ≥1 deletion in the analysis window. Reads carrying both are counted once in the combined Indels percentage.</div></section>
 <footer>
   Copyright © 2024-<span id="copyrightYear">2026</span> The Qingquan Xiao Lab<br>
   <a href="../index.html">Back to Lab Homepage</a>
@@ -355,10 +365,12 @@ function makeOutputs(ref,fullRef,cropStart,targetStart,targetEnd,guide,items,tot
    for(let p=targetStart;p<targetEnd;p++)if(m.bases[p]==="-")hasD=true;
    if(hasI)insReads+=c;if(hasD)delReads+=c;if(hasI&&hasD)bothReads+=c;if(hasI&&!hasD)insOnly+=c;if(hasD&&!hasI)delOnly+=c;if(hasS)subReads+=c;if(hasI||hasD||hasS)anyModified+=c;
   }
-  // Exact requested column order: counts first, then coverage, then percentages.
-  const nucHeader=["Position","Reference","A","C","G","T","N","Deletion","Uncovered","Covered_reads","%A","%C","%G","%T","%N","%Deletion"];
-  const nucLines=[nucHeader.join("\t")],nucRows=[],represented=subset.reduce((a,x)=>a+x.count,0);
-  for(let p=0;p<ref.length;p++){const covered=represented-nuc["."][p],pct=k=>covered?100*nuc[k][p]/covered:0;const vals=[p+1,ref[p],nuc.A[p],nuc.C[p],nuc.G[p],nuc.T[p],nuc.N[p],nuc["-"][p],nuc["."][p],covered,pct("A").toFixed(5),pct("C").toFixed(5),pct("G").toFixed(5),pct("T").toFixed(5),pct("N").toFixed(5),pct("-").toFixed(5)];nucLines.push(vals.join("\t"));nucRows.push({position:p+1,base:ref[p],A:nuc.A[p],C:nuc.C[p],G:nuc.G[p],T:nuc.T[p],N:nuc.N[p],del:nuc["-"][p],uncovered:nuc["."][p],covered});}
+  // Transposed display/export layout: positions are columns; metrics are rows.
+  const nucRows=[],represented=subset.reduce((a,x)=>a+x.count,0);
+  for(let p=0;p<ref.length;p++){const covered=represented-nuc["."][p];nucRows.push({position:p+1,base:ref[p],A:nuc.A[p],C:nuc.C[p],G:nuc.G[p],T:nuc.T[p],N:nuc.N[p],del:nuc["-"][p],uncovered:nuc["."][p],covered});}
+  const positions=["Position",...nucRows.map(x=>x.position)],nucLines=[positions.join("\t")],pctRow=(key)=>nucRows.map(x=>x.covered?(100*x[key]/x.covered).toFixed(5):"0.00000");
+  const matrix=[["Reference",nucRows.map(x=>x.base)],["A",nucRows.map(x=>x.A)],["C",nucRows.map(x=>x.C)],["G",nucRows.map(x=>x.G)],["T",nucRows.map(x=>x.T)],["N",nucRows.map(x=>x.N)],["Deletion",nucRows.map(x=>x.del)],["Uncovered",nucRows.map(x=>x.uncovered)],["Covered_reads",nucRows.map(x=>x.covered)],["%A",pctRow("A")],["%C",pctRow("C")],["%G",pctRow("G")],["%T",pctRow("T")],["%N",pctRow("N")],["%Deletion",pctRow("del")]];
+  for(const [label,values] of matrix)nucLines.push([label,...values].join("\t"));
   const insLines=["Boundary_after_position\tInserted_reads\tPercent_of_all_accepted_reads"];for(let p=0;p<=ref.length;p++)if(insBoundary[p])insLines.push([p===0?"before_1":p,insBoundary[p],(100*insBoundary[p]/total).toFixed(5)].join("\t"));
   const pct=n=>(100*n/total).toFixed(5),indels=insReads+delReads-bothReads;
   const metricLines=["Metric\tReads\tPercent_of_all_accepted_reads","Insertion (any)\t"+insReads+"\t"+pct(insReads),"Deletion (any)\t"+delReads+"\t"+pct(delReads),"Insertion only\t"+insOnly+"\t"+pct(insOnly),"Deletion only\t"+delOnly+"\t"+pct(delOnly),"Both insertion and deletion\t"+bothReads+"\t"+pct(bothReads),"Indels (insertion OR deletion; union)\t"+indels+"\t"+pct(indels),"Substitution (any)\t"+subReads+"\t"+pct(subReads),"Any modification (insertion OR deletion OR substitution)\t"+anyModified+"\t"+pct(anyModified),"Denominator (all accepted aligned reads)\t"+total+"\t100.00000"];
@@ -478,8 +490,8 @@ function showResult(r,tag,container){
  function fixedDisplay(m){let z="";const ins=new Map(m.ins);for(let p=0;p<=r.refLength;p++){z+=(ins.get(p)||"").toLowerCase();if(p<r.refLength){const b=m.bases[p];z+=b===null?".":b==="-"?"-":b===r.ref[p]?b:b.toLowerCase();}}return z.slice(0,r.refLength);}
  let shown=0;for(const x of r.items){const pct=x.count/r.accepted*100;if(pct+1e-12<r.cutoff)continue;shown++;const tr=document.createElement("tr");[shown,fixedDisplay(x.map),fmt(x.count),pct.toFixed(5)+"%",x.map.identity.toFixed(2)+"%"].forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;if(j===1)td.className="mono";if(j>=2)td.className="num";tr.appendChild(td);});tb.appendChild(tr);}tw.appendChild(table);section.appendChild(tw);
  const pre=document.createElement("pre");pre.className="result";const lines=r.plot.split("\n"),ri=lines.findIndex(x=>x.endsWith("  ref"));pre.textContent=lines.slice(0,ri+3).concat(lines.slice(ri+3).filter(x=>{const m=x.match(/([0-9.]+)% \(/);return m&&Number(m[1])+1e-12>=r.cutoff;})).join("\n");section.appendChild(pre);
- const nh=document.createElement("h3");nh.textContent="Nucleotide frequency table";section.appendChild(nh);const nw=document.createElement("div");nw.className="tablewrap";const nt=document.createElement("table");nt.innerHTML="<thead><tr><th>Position</th><th>Reference</th><th>A</th><th>C</th><th>G</th><th>T</th><th>N</th><th>Deletion</th><th>Uncovered</th><th>Covered_reads</th><th>%A</th><th>%C</th><th>%G</th><th>%T</th><th>%N</th><th>%Deletion</th></tr></thead><tbody></tbody>";const nbody=nt.querySelector("tbody");for(const x of r.nucRows){const tr=document.createElement("tr"),f=n=>x.covered?(100*n/x.covered).toFixed(5):"NA";[x.position,x.base,x.A,x.C,x.G,x.T,x.N,x.del,x.uncovered,x.covered,f(x.A),f(x.C),f(x.G),f(x.T),f(x.N),f(x.del)].forEach((v,i)=>{const td=document.createElement("td");td.textContent=(i>=2&&i<=9)?fmt(v):String(v);tr.appendChild(td);});nbody.appendChild(tr);}nw.appendChild(nt);section.appendChild(nw);
- const mh=document.createElement("h3");mh.textContent="Editing outcomes";section.appendChild(mh);const ms=document.createElement("div");ms.className="stats";for(const [label,n] of [["%Insertion",r.metrics.insReads],["%Deletion",r.metrics.delReads],["%Indels (union)",r.metrics.indels],["Insertion + deletion",r.metrics.bothReads],["%Substitution",r.metrics.subReads],["%Any modification",r.metrics.anyModified]]){const d=document.createElement("div");d.className="stat";const b=document.createElement("b");b.textContent=(100*n/r.metrics.total).toFixed(3)+"%";const sp=document.createElement("span");sp.textContent=label+" · "+fmt(n)+" reads";d.append(b,sp);ms.appendChild(d);}section.appendChild(ms);
+ const nh=document.createElement("h3");nh.textContent="Nucleotide frequency table";section.appendChild(nh);const nw=document.createElement("div");nw.className="tablewrap";const nt=document.createElement("table");nt.className="nucleotide-table";const thead=document.createElement("thead"),hr=document.createElement("tr");["Position",...r.nucRows.map(x=>x.position)].forEach(v=>{const th=document.createElement("th");th.textContent=String(v);hr.appendChild(th);});thead.appendChild(hr);nt.appendChild(thead);const nbody=document.createElement("tbody");const pctRow=key=>r.nucRows.map(x=>x.covered?(100*x[key]/x.covered).toFixed(5):"NA");const matrix=[["Reference",r.nucRows.map(x=>x.base)],["A",r.nucRows.map(x=>x.A)],["C",r.nucRows.map(x=>x.C)],["G",r.nucRows.map(x=>x.G)],["T",r.nucRows.map(x=>x.T)],["N",r.nucRows.map(x=>x.N)],["Deletion",r.nucRows.map(x=>x.del)],["Uncovered",r.nucRows.map(x=>x.uncovered)],["Covered_reads",r.nucRows.map(x=>x.covered)],["%A",pctRow("A")],["%C",pctRow("C")],["%G",pctRow("G")],["%T",pctRow("T")],["%N",pctRow("N")],["%Deletion",pctRow("del")]];for(const [label,values] of matrix){const tr=document.createElement("tr"),th=document.createElement("th");th.textContent=label;tr.appendChild(th);values.forEach(v=>{const td=document.createElement("td");td.textContent=typeof v==="number"?fmt(v):String(v);tr.appendChild(td);});nbody.appendChild(tr);}nt.appendChild(nbody);nw.appendChild(nt);section.appendChild(nw);
+ const mh=document.createElement("h3");mh.textContent="Editing outcomes";section.appendChild(mh);const ms=document.createElement("div");ms.className="stats editing-outcomes-grid";for(const [label,n] of [["%Insertion",r.metrics.insReads],["%Deletion",r.metrics.delReads],["%Indels (union)",r.metrics.indels],["Insertion + deletion",r.metrics.bothReads],["%Substitution",r.metrics.subReads],["%Any modification",r.metrics.anyModified]]){const d=document.createElement("div");d.className="stat";const b=document.createElement("b");b.textContent=(100*n/r.metrics.total).toFixed(3)+"%";const sp=document.createElement("span");sp.textContent=label+" · "+fmt(n)+" reads";d.append(b,sp);ms.appendChild(d);}section.appendChild(ms);
  const resultsTitle=document.createElement("h3");resultsTitle.textContent="Results";section.appendChild(resultsTitle);
  const resultGrid=document.createElement("div");resultGrid.className="result-grid";
  const prefix=(window.__ampliconFilePrefix||"amplicon");
@@ -498,7 +510,7 @@ $("run").addEventListener("click",()=>{
  try{
   const fullRef=cleanSeq($("reference").value),target=cleanSeq($("target").value),file=$("fastq").files[0],fileR2=$("fastqR2").files[0],mode=$("analysisMode").value;
   if(!fullRef||!target||!file)throw Error("Enter reference and target sequences and select a FASTQ file.");if(mode==="merge"&&!fileR2)throw Error("Paired-end merging requires both R1 and R2 FASTQ files.");if(mode==="single"&&fileR2)throw Error("For single-end analysis, upload only one FASTQ file. Select paired-end merging to use R1 and R2 together.");
-  if(target.length<10||target.length>60)throw Error("Target length must be 10–60 nt.");
+  if(target.length<10||target.length>100)throw Error("Target length must be 10–100 nt.");
   const left=Number($("leftFlank").value),right=Number($("rightFlank").value),minIdentity=Number($("minIdentity").value),minCoverage=Number($("minCoverage").value),gapOpen=Number($("gapOpen").value),gapExtend=Number($("gapExtend").value);
   if(!Number.isInteger(left)||left<0||left>120||!Number.isInteger(right)||right<0||right>120)throw Error("Left and right reference flanks must each be integers from 0 to 120 nt (step 1).");
   if(![minIdentity,minCoverage].every(x=>Number.isFinite(x)&&x>=0&&x<=100))throw Error("Identity and target coverage must be 0–100%.");if(!Number.isInteger(gapOpen)||gapOpen<1||gapOpen>30||!Number.isInteger(gapExtend)||gapExtend<0||gapExtend>15)throw Error("Invalid gap penalties.");
@@ -543,4 +555,5 @@ $("clear").addEventListener("click",()=>{if(currentWorker)currentWorker.terminat
 })();
 </script>
 <script>document.getElementById("copyrightYear").textContent = new Date().getFullYear();</script>
-</body></html>
+</body>
+</html>
