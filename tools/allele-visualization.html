@@ -337,7 +337,7 @@ function renderFigure(data){
    }else{
     const base=ch.toUpperCase();
     svg+=`<rect x="${x}" y="${y}" width="${bw}" height="${bh}" fill="${baseColors[base]||'#eef1f4'}"/>`;
-    svg+=svgBaseText(x+bw/2,y+bh/2,ch.toUpperCase(),fs,isSubstitution?'800':'400');
+    svg+=svgBaseText(x+bw/2,y+bh/2,ch.toUpperCase(),fs,isSubstitution?'900':'400');
    }
   }
   const label=mode==='both'?`${row.percent}${row.reads?` (${row.reads} reads)`:''}`:mode==='percent'?row.percent:(row.reads?`${row.reads} reads`:'');
