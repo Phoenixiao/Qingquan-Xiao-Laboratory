@@ -347,7 +347,8 @@ function renderFigure(data){
  if(legend){
   const ly=firstY+rows.length*rowH+12;
   svg+=`<rect x="${x0}" y="${ly}" width="230" height="76" rx="5" fill="#fff" stroke="#d9e0e7"/>`;
-  svg+=`<rect x="${x0+10}" y="${ly+10}" width="14" height="14" fill="#e8edf2"/>`+svgText(x0+32,ly+22,'Mutations (bold)',9,'700');
+  // svg+=`<rect x="${x0+10}" y="${ly+10}" width="14" height="14" fill="#e8edf2"/>`+svgBaseText(x0+17,ly+17,'B',9,'900')+svgText(x0+32,ly+22,'Mutations',9,'400');
+  svg+=svgBaseText(x0+17,ly+17,'ACGT',9,'900')+svgText(x0+32,ly+22,'Mutations',9,'400');
   svg+=`<rect x="${x0+10}" y="${ly+32}" width="14" height="14" fill="#fff" stroke="#c94d55" stroke-width="1.5"/>`+svgText(x0+32,ly+44,'Insertions',9);
   svg+=svgText(x0+10,ly+66,'−',14,'400','#687482')+svgText(x0+32,ly+66,'Deletions',9);
  }
