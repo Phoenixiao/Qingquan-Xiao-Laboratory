@@ -277,7 +277,10 @@ function complement(s){return s.split("").reverse().map(c=>({A:"T",T:"A",C:"G",G
 function locateTarget(ref,sg){if(!sg)return null;let p=ref.indexOf(sg);if(p>=0)return{start:p,end:p+sg.length,orientation:"+"};const rc=complement(sg);p=ref.indexOf(rc);return p>=0?{start:p,end:p+rc.length,orientation:"−"}:null;}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));}
 const baseColors={A:"#d9efd9",C:"#f8dfc9",G:"#fff3bd",T:"#e8e0f4",N:"#e8edf2"};
-function svgText(x,y,text,size=14,weight="400",fill="#000000",anchor="start"){return`<text x="${x}" y="${y}" font-family="Arial" font-size="${size}" font-weight="${weight}" fill="#000000" text-anchor="${anchor}">${esc(text)}</text>`;}
+// function svgText(x,y,text,size=14,weight="400",fill="#000000",anchor="start"){return`<text x="${x}" y="${y}" font-family="Arial" font-size="${size}" font-weight="${weight}" fill="#000000" text-anchor="${anchor}">${esc(text)}</text>`;}
+function svgText(x,y,text,size=14,weight="400",fill="#000000",anchor="start",baseline="auto"){
+ return`<text x="${x}" y="${y}" font-family="Arial" font-size="${size}" font-weight="${weight}" fill="#000000" text-anchor="${anchor}" dominant-baseline="${baseline}">${esc(text)}</text>`;
+}
 function svgBaseText(x,y,text,size=14,weight="400"){return`<text x="${x}" y="${y}" font-family="Arial" font-size="${size}" font-weight="${weight}" fill="#000000" text-anchor="middle" dominant-baseline="central" alignment-baseline="central">${esc(text)}</text>`;}
 
 function renderFigure(data){
@@ -312,7 +315,8 @@ function renderFigure(data){
   const sx=x0+target.start*bw,sw=(target.end-target.start)*bw;
   svg+=`<rect x="${sx}" y="${sgY}" width="${sw}" height="13" rx="2" fill="#dce6ee"/>`;
   const lab=`sgRNA (${target.orientation})`;
-  svg+=svgText(sx+sw/2,sgY+11,lab,fs,'400','#173b5e','middle');
+  // svg+=svgText(sx+sw/2,sgY+11,lab,fs,'400','#173b5e','middle');
+  svg+=svgText(sx+sw/2,sgY+6.5,lab,fs,'400','#173b5e','middle','central');
  }else if(data.sgRNA){
   svg+=svgText(x0,sgY+11,'sgRNA sequence not found in reference',11,'400','#9a5b22');
  }
