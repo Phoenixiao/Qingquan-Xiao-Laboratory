@@ -346,11 +346,11 @@ function renderFigure(data){
 
  if(legend){
   const ly=firstY+rows.length*rowH+12;
-  svg+=`<rect x="${x0}" y="${ly}" width="150" height="76" rx="5" fill="#fff" stroke="#d9e0e7"/>`;
+  svg+=`<rect x="${x0}" y="${ly}" width="130" height="76" rx="5" fill="#fff" stroke="#d9e0e7"/>`;
 
   // Mutations: bold ACGT
   // svg+=`<rect x="${x0+10}" y="${ly+10}" width="14" height="14" fill="#e8edf2"/>`+svgBaseText(x0+17,ly+17,'B',9,'900')+svgText(x0+32,ly+22,'Mutations',9,'400');
-  svg+=svgBaseText(x0+17,ly+20,'ACGT',9,'900')+svgText(x0+47,ly+25,'Mutations',9,'400');
+  svg+=svgBaseText(x0+17,ly+25,'ACGT',9,'900')+svgText(x0+47,ly+25,'Mutations',9,'400');
 
   // Insertions: red outline
   svg+=`<rect x="${x0+10}" y="${ly+31}" width="14" height="14" fill="#fff" stroke="#c94d55" stroke-width="1.5"/>`+svgText(x0+47,ly+43,'Insertions',9,'400');
