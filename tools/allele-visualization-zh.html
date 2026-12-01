@@ -39,7 +39,11 @@ h1{margin:0;color:var(--navy);font-size:clamp(28px,4vw,38px);line-height:1.2;let
 main{max-width:var(--max-width);margin:auto;padding:22px 28px 48px}
 .panel{background:#fff;border:1px solid var(--line);border-radius:8px;padding:24px;margin:16px 0;box-shadow:0 2px 8px rgba(23,59,94,.025)}
 h2{margin:0 0 16px;color:var(--navy);font-size:20px;line-height:1.35}
-.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.input-panel .grid>div:first-child{display:flex;flex-direction:column;min-width:0}
+.input-panel .grid>div:first-child label{flex:0 0 auto}
+.input-panel .grid>div:first-child textarea{flex:1 1 auto;min-height:145px;resize:vertical}
+.input-panel .grid>div:first-child .actions,.input-panel .grid>div:first-child .status{flex:0 0 auto}
 .controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 label{display:block;margin:0 0 7px;font-size:13px;font-weight:650}
 input[type="text"],input[type="number"],input[type="file"],select,textarea{width:100%;border:1px solid #d8e1e9;border-radius:5px;background:#fff;color:var(--ink);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;padding:10px 11px}
@@ -317,6 +321,7 @@ function renderFigure(data){
   const lab=`sgRNA (${target.orientation})`;
   // svg+=svgText(sx+sw/2,sgY+11,lab,fs,'400','#173b5e','middle');
   svg+=svgText(sx+sw/2,sgY+6.5,lab,fs,'400','#173b5e','middle','central');
+  
  }else if(data.sgRNA){
   svg+=svgText(x0,sgY+11,'sgRNA sequence not found in reference',11,'400','#9a5b22');
  }
