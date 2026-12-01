@@ -293,7 +293,7 @@ function renderFigure(data){
  // columns or padding are added; downstream bases retain their TXT positions.
  const maxSeqLen=Math.max(refLen,...rows.map(r=>r.seq.length));
  const target=locateTarget(data.reference,data.sgRNA),title=$('titleText').value.trim(),mode=$('showCounts').value;
- const legend=$('showLegend').value==='yes',x0=24,top=title?56:26,rowH=bh+8,refY=top+32,sgY=refY+bh+9,firstY=sgY+30;
+ const legend=$('showLegend').value==='yes',x0=24,top=title?56:26,rowH=bh,refY=top+32,sgY=refY+bh+9,firstY=sgY+30;
  const refEndX=x0+refLen*bw,labelX=x0+maxSeqLen*bw+12;
  const width=labelX+labelW+18;
  const height=firstY+rows.length*rowH+(legend?100:18)+18;
