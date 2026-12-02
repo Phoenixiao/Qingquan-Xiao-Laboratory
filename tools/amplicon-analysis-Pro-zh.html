@@ -971,19 +971,19 @@ function renderFigure(data){
   const iconX=x0+17;
   const textX=x0+47;
 
-  svg+=`<rect x="${x0}" y="${ly}" width="130" height="76" rx="5" fill="#fff" stroke="#d9e0e7"/>`;
+  svg+=`<rect x="${x0}" y="${ly}" width="120" height="76" rx="5" fill="#fff" stroke="#d9e0e7"/>`;
 
   // Mutations: bold ACGT, centered
   svg+=svgText(iconX,ly+24,'ACGT',9,'900','#000','middle')
-     +svgText(textX,ly+24,'Mutations',9,'400');
+     +svgText(textX,ly+24,'Mutations',fs,'400');
 
   // Insertions: red outline, centered
   svg+=`<rect x="${iconX-7}" y="${ly+31}" width="14" height="14" fill="#fff" stroke="#c94d55" stroke-width="1.5"/>`
-     +svgText(textX,ly+43,'Insertions',9,'400');
+     +svgText(textX,ly+43,'Insertions',fs,'400');
 
   // Deletions: dash, centered
   svg+=svgText(iconX,ly+64,'−',14,'400','#687482','middle')
-     +svgText(textX,ly+64,'Deletions',9,'400');
+     +svgText(textX,ly+64,'Deletions',fs,'400');
  }
  svg+='</svg>';$('avSvgWrap').innerHTML=svg;avCurrentSvg=svg;avLastModel={width,height};
  $('avFigureMeta').textContent=`${refLen} nt reference · ${rows.length} allele(s) displayed · CIGAR-defined variants${target?` · sgRNA ${target.orientation} strand`:''}`;
