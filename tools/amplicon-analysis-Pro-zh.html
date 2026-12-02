@@ -926,9 +926,9 @@ function renderFigure(data){
  if(target){
   const sx=x0+target.start*bw,sw=(target.end-target.start)*bw;
   svg+=`<rect x="${sx}" y="${sgY}" width="${sw}" height="12" rx="1" fill="#dce4e8"/>`;
-  svg+=txt(sx+sw/2,sgY+6,`sgRNA (${target.orientation==='+'?'+':'−'})`,9,'400','middle');
+  svg+=txt(sx+sw/2,sgY+6,`sgRNA (${target.orientation==='+'?'+':'−'})`,fs,'400','middle');
  }else if(data.sgRNA){
-  svg+=txt(x0,sgY+6,'sgRNA (not found in reference)',9,'400','start','#000000');
+  svg+=txt(x0,sgY+6,'sgRNA (not found in reference)',fs,'400','start','#000000');
  }
  rows.forEach((row,ri)=>{
   const y=firstY+ri*rowH,tokens=row.alignment.displayTokens;
