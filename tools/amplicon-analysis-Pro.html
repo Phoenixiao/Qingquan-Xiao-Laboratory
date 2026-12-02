@@ -226,7 +226,7 @@ footer{
 </div>
 <main>
 <section class="panel">
-<h2>1. Input sequences</h2>
+<h2>Input sequences</h2>
 <div class="grid">
  <div class="field"><label for="reference">Amplicon reference sequence</label><textarea id="reference" spellcheck="false" placeholder="Paste the full amplicon reference sequence (FASTA header is allowed)"></textarea><div class="small">DNA sequence; whitespace and FASTA headers are ignored.</div></div>
  <div class="field"><label for="target">Target / sgRNA sequence</label><textarea id="target" spellcheck="false" placeholder="Paste target sequence (10–100 nt)"></textarea><div class="small">Must occur uniquely in the reference, in either orientation. Enter the guide sequence without PAM.</div></div>
@@ -236,7 +236,7 @@ footer{
 <div class="small">Supports .fq, .fastq, .fq.gz and .fastq.gz. Single-file SE mode accepts either -F or -R filenames. For -R files, both sequence and quality are reversed into reference orientation. In PE mode, upload R1 and R2 together.</div>
 </section>
 <section class="panel alignment-settings">
-<h2>2. Alignment and quality settings</h2>
+<h2>Alignment and quality settings</h2>
 <div class="inline">
  <div class="field"><label for="leftFlank">Left reference flank (nt)</label><input id="leftFlank" type="number" min="0" max="120" step="1" value="20"></div><div class="field"><label for="rightFlank">Right reference flank (nt)</label><input id="rightFlank" type="number" min="0" max="120" step="1" value="20"></div>
  <div class="field"><label for="minIdentity">Minimum alignment identity (%)</label><input id="minIdentity" type="number" min="0" max="100" step="0.1" value="65"></div>
@@ -265,7 +265,7 @@ footer{
 <div class="actions"><button id="run">Run alignment</button><button class="secondary" id="clear">Clear</button></div><div id="status" class="status" aria-live="polite"></div>
 </section>
 <section class="panel" id="summaryPanel" hidden>
-<h2>3. Results summary</h2>
+<h2>Results summary</h2>
 <div class="stats">
  <div class="stat"><b id="totalReads">0</b><span>Total FASTQ reads</span></div><div class="stat"><b id="alignedReads">0</b><span>Accepted aligned reads</span></div>
  <div class="stat"><b id="uniqueReads">0</b><span>Unique input sequences</span></div><div class="stat"><b id="variantCount">0</b><span>Distinct patterns (all)</span></div><div class="stat"><b id="ambiguousReads">0</b><span>Ambiguous reads excluded</span></div>
@@ -277,7 +277,7 @@ footer{
 
 <div class="small" style="margin-top:8px">Raw downloads retain every accepted allele. Additional cutoff downloads retain alleles with frequency ≥ the user-defined custom output cutoff; the web display threshold is independent. The cutoff is applied to allele patterns using their original accepted-read frequencies. Cutoff outputs report allele and editing-outcome percentages among retained reads; raw outputs retain the accepted-read denominator.</div>
 </section>
-<section class="panel" id="outputPanel" hidden><h2>4. Plotting alignment preview</h2><pre class="result" id="preview"></pre><h3>Nucleotide frequency table</h3><div class="small">Positions are arranged as columns; rows show the reference base, A/C/G/T/N and deletion counts, uncovered reads, coverage, and nucleotide percentages. Percentages use Coverage at each position. Insertions are reported separately at inter-base boundaries.</div><div class="tablewrap"><table><thead><tr><th>Position</th><th>Reference</th><th>A</th><th>C</th><th>G</th><th>T</th><th>N</th><th>Deletion</th><th>Uncovered</th><th>Coverage</th><th>%A</th><th>%C</th><th>%G</th><th>%T</th><th>%N</th><th>%Deletion</th></tr></thead><tbody id="nucTable"></tbody></table></div><h3>Editing outcomes in the analysis window</h3><div class="stats" id="indelStats"></div><div class="small">Indels = reads with ≥1 insertion OR ≥1 deletion in the analysis window. Reads carrying both are counted once in the combined Indels percentage.</div></section>
+<section class="panel" id="outputPanel" hidden><h2>Plotting alignment preview</h2><pre class="result" id="preview"></pre><h3>Nucleotide frequency table</h3><div class="small">Positions are arranged as columns; rows show the reference base, A/C/G/T/N and deletion counts, uncovered reads, coverage, and nucleotide percentages. Percentages use Coverage at each position. Insertions are reported separately at inter-base boundaries.</div><div class="tablewrap"><table><thead><tr><th>Position</th><th>Reference</th><th>A</th><th>C</th><th>G</th><th>T</th><th>N</th><th>Deletion</th><th>Uncovered</th><th>Coverage</th><th>%A</th><th>%C</th><th>%G</th><th>%T</th><th>%N</th><th>%Deletion</th></tr></thead><tbody id="nucTable"></tbody></table></div><h3>Editing outcomes in the analysis window</h3><div class="stats" id="indelStats"></div><div class="small">Indels = reads with ≥1 insertion OR ≥1 deletion in the analysis window. Reads carrying both are counted once in the combined Indels percentage.</div></section>
 <footer>
   Copyright © 2024-<span id="copyrightYear">2026</span> The Qingquan Xiao Lab<br>
   <a href="../index.html">Back to Lab Homepage</a>
@@ -732,7 +732,7 @@ function appendAlleleVisualization(container,r){
  const holder=document.createElement("div");holder.innerHTML=`
 <section class="panel" id="avPanel">
  <div class="av-preview-head">
-  <div><h2 style="margin:0">5. Allele visualization</h2><div class="av-preview-meta" id="avFigureMeta">Preparing allele-level figure…</div></div>
+  <div><h2 style="margin:0">Allele visualization</h2><div class="av-preview-meta" id="avFigureMeta">Preparing allele-level figure…</div></div>
   <div class="actions" style="margin:0">
    <button class="secondary" id="avSvgBtn">Download SVG</button>
    <button class="secondary" id="avPngBtn">Download PNG</button>
