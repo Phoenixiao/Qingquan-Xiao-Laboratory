@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Local browser-based amplicon FASTQ alignment and variant frequency analysis.">
-<meta name="theme-color" content="#173b5e"><title>Amplicon Analysis | The Qingquan Xiao Lab</title>
+<meta name="theme-color" content="#173b5e"><title>Amplicon Analysis Pro | The Qingquan Xiao Lab</title>
 
 <!-- XIAO Lab Favicon -->
 <link rel="icon" href="../images/favicon.ico" sizes="any">
@@ -219,7 +219,7 @@ footer{
 <div class="hero">
   <div class="hero-inner">
     <div class="eyebrow">ONLINE TOOLS · THE QINGQUAN XIAO LAB</div>
-    <h1>Amplicon Analysis</h1>
+    <h1>Amplicon Analysis Pro</h1>
     <p class="intro">Local FASTQ alignment and variant frequency analysis. Supports single-end analysis and optional paired-end merging, with nucleotide-level frequency tables and downloadable raw and cutoff results.</p>
     <div class="security-notice">🔒 Privacy: Sequencing data are processed entirely within your browser and are never uploaded to or transmitted to any server.</div>
   </div>
@@ -371,7 +371,7 @@ function render(ref,targetStart,targetEnd,guide,map,widths,fullPrefix=0,fullSuff
 }
 function makeOutputs(ref,fullRef,cropStart,targetStart,targetEnd,guide,items,total,stats,cutoffPct){
  function build(subset,tag,frequencyDenominator=total){
-  const header=["Amplicon Analysis | The Qingquan Xiao Lab","Accepted aligned reads: "+total,"Unique input sequences: "+stats.unique,"Ambiguous reads excluded: "+stats.ambiguous,"Low average-read-quality reads excluded: "+stats.lowAvg,"Low minimum-base-quality reads excluded: "+stats.lowSingle,"Low alignment-region-quality reads excluded: "+stats.lowRegion,"Low variant-base-quality reads excluded: "+stats.lowVar,"Analysis window (1-based full-reference coordinates): "+(cropStart+1)+"-"+(cropStart+ref.length),...(tag==="raw"?[]:["Retained reads after custom cutoff: "+frequencyDenominator]),tag==="raw"?"Frequency denominator for allele rows and indel summary: all accepted aligned reads":"Frequency denominator for cutoff allele rows and editing outcomes: all retained reads after custom cutoff","Read display is fixed to reference length. Insertions are recorded at inter-base reference boundaries; inserted bases are omitted from the display.",""];
+  const header=["Amplicon Analysis Pro | The Qingquan Xiao Lab","Accepted aligned reads: "+total,"Unique input sequences: "+stats.unique,"Ambiguous reads excluded: "+stats.ambiguous,"Low average-read-quality reads excluded: "+stats.lowAvg,"Low minimum-base-quality reads excluded: "+stats.lowSingle,"Low alignment-region-quality reads excluded: "+stats.lowRegion,"Low variant-base-quality reads excluded: "+stats.lowVar,"Analysis window (1-based full-reference coordinates): "+(cropStart+1)+"-"+(cropStart+ref.length),...(tag==="raw"?[]:["Retained reads after custom cutoff: "+frequencyDenominator]),tag==="raw"?"Frequency denominator for allele rows and indel summary: all accepted aligned reads":"Frequency denominator for cutoff allele rows and editing outcomes: all retained reads after custom cutoff","Read display is fixed to reference length. Insertions are recorded at inter-base reference boundaries; inserted bases are omitted from the display.",""];
   const retainedReads=subset.reduce((a,x)=>a+x.count,0);
   const renderRead=m=>m.bases.map((b,p)=>b===null?".":b==="-"?"-":b===ref[p]?b:b.toLowerCase()).join("");
   const guideLine=" ".repeat(targetStart)+guide+" ".repeat(Math.max(0,ref.length-targetEnd));
@@ -751,7 +751,7 @@ function appendAlleleVisualization(container,r){
   <div><label for="avMaxRows">Maximum allele rows</label><input id="avMaxRows" type="number" min="1" max="500" value="30"><small class="av-field-help">Display limit only. All accepted allele patterns remain in the analysis results and downloads.</small></div>
   <div><label for="avShowCounts">Right-side labels</label><select id="avShowCounts"><option value="both">Percentage + reads</option><option value="percent">Percentage only</option><option value="reads">Reads only</option></select></div>
   <div><label for="avShowLegend">Mutation legend</label><select id="avShowLegend"><option value="yes">Show</option><option value="no">Hide</option></select></div>
-  <div><label for="avTitleText">Figure title (optional)</label><input id="avTitleText" type="text" placeholder="e.g. Amplicon analysis"></div>
+  <div><label for="avTitleText">Figure title (optional)</label><input id="avTitleText" type="text" placeholder="e.g. Amplicon analysis Pro"></div>
   <div><label for="avLabelWidth">Label area width (px)</label><input id="avLabelWidth" type="number" min="130" max="360" value="190"></div>
  </div>
  <div class="actions"><button id="avUpdateBtn">Update figure</button></div>
