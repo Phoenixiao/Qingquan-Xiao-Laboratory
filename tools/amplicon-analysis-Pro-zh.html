@@ -179,8 +179,9 @@ footer{
 }
 
 /* Integrated allele-visualization panel */
-.av-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.av-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
 .av-controls>div{min-width:0}
+.av-controls>div:nth-child(8){grid-column:span 2}
 .av-controls input,.av-controls select{width:100%;min-height:42px;border:1px solid #d8e1e9;border-radius:5px;background:#fff;color:var(--ink);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;padding:10px 11px}
 .av-field-help{display:block;margin-top:5px;color:var(--muted);font-size:12px;line-height:1.5;font-weight:400}
 .av-preview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -188,7 +189,7 @@ footer{
 .av-svg-wrap{overflow:auto;border:1px solid var(--line);border-radius:6px;background:#fff;min-height:180px;padding:14px}
 .av-svg-wrap svg{display:block;max-width:none;height:auto}
 .av-empty{padding:55px 15px;text-align:center;color:#8290a0}
-@media(max-width:760px){.av-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.av-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.av-controls>div:nth-child(8){grid-column:auto}}
 @media(max-width:480px){.av-controls{grid-template-columns:1fr 1fr}}
 
 </style></head>
@@ -749,10 +750,11 @@ function appendAlleleVisualization(container,r){
   <div><label for="avBaseHeight">Box height (px)</label><input id="avBaseHeight" type="number" min="5" max="40" value="18"></div>
   <div><label for="avFontSize">Sequence font size (px)</label><input id="avFontSize" type="number" min="5" max="24" value="9"></div>
   <div><label for="avMaxRows">Maximum allele rows</label><input id="avMaxRows" type="number" min="1" max="500" value="30"><small class="av-field-help">Display limit only. All accepted allele patterns remain in the analysis results and downloads.</small></div>
+  <div><label for="avLabelWidth">Label area width (px)</label><input id="avLabelWidth" type="number" min="130" max="360" value="190"></div>
   <div><label for="avShowCounts">Right-side labels</label><select id="avShowCounts"><option value="both">Percentage + reads</option><option value="percent">Percentage only</option><option value="reads">Reads only</option></select></div>
   <div><label for="avShowLegend">Mutation legend</label><select id="avShowLegend"><option value="yes">Show</option><option value="no">Hide</option></select></div>
   <div><label for="avTitleText">Figure title (optional)</label><input id="avTitleText" type="text" placeholder="e.g. Amplicon analysis Pro"></div>
-  <div><label for="avLabelWidth">Label area width (px)</label><input id="avLabelWidth" type="number" min="130" max="360" value="190"></div>
+  <div><span style="display:block;margin:0 0 7px;font-size:13px;font-weight:650">sgRNA display</span><label style="display:flex;align-items:center;gap:8px;font-weight:400;margin:0"><input id="avShowSgRNA" type="checkbox" checked style="width:auto;min-height:0;padding:0">Show sgRNA</label></div>
  </div>
  <div class="actions"><button id="avUpdateBtn">Update figure</button></div>
  <div class="av-controls" style="margin-top:14px;grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -903,7 +905,9 @@ function renderFigure(data){
  const refLen=data.reference.length,colCount=refLen;
  const title=$('avTitleText').value.trim(),mode=$('avShowCounts').value;
  const legend=$('avShowLegend').value==='yes';
- const top=title?56:28,refY=top+34,sgY=refY+bh+8,firstY=sgY+25;
+ const showSgRNA=$('avShowSgRNA').checked;
+ const top=title?56:28,refY=top+34,sgY=refY+bh+8;
+ const firstY=showSgRNA?sgY+25:sgY;
  const rowH=bh; // zero vertical gap between allele rows
  const x0=24,labelX=x0+colCount*bw+8;
  const width=x0+colCount*bw+labelW+20;
@@ -923,11 +927,11 @@ function renderFigure(data){
  svg+=txt(labelX,refY+bh/2,'Reference',fs,'400','start');
  // Guide bar is anchored to its actual reference coordinates and explicitly
  // labelled inside the bar, including strand orientation.
- if(target){
+ if(showSgRNA && target){
   const sx=x0+target.start*bw,sw=(target.end-target.start)*bw;
   svg+=`<rect x="${sx}" y="${sgY}" width="${sw}" height="12" rx="1" fill="#dce4e8"/>`;
   svg+=txt(sx+sw/2,sgY+6,`sgRNA (${target.orientation==='+'?'+':'−'})`,fs,'400','middle');
- }else if(data.sgRNA){
+ }else if(showSgRNA && data.sgRNA){
   svg+=txt(x0,sgY+6,'sgRNA (not found in reference)',fs,'400','start','#000000');
  }
  rows.forEach((row,ri)=>{
@@ -968,8 +972,8 @@ function renderFigure(data){
  });
  if(legend){
   const ly=firstY+rows.length*rowH+12;
-  const iconX=x0+17;
-  const textX=x0+47;
+  const iconX=x0+25;
+  const textX=x0+53;
 
   svg+=`<rect x="${x0}" y="${ly}" width="120" height="76" rx="5" fill="#fff" stroke="#d9e0e7"/>`;
 
