@@ -13,6 +13,11 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../images/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../images/apple-touch-icon.png">
 
+<!-- Optional Chinese signature fonts. System fallbacks remain available if Google Fonts cannot be reached. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Liu+Jian+Mao+Cao&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600&family=Zhi+Mang+Xing&display=swap" rel="stylesheet">
+
 <!-- Local libraries: no external CDN dependency -->
 <script src="./resources/pdf-lib.min.js"></script>
 <script src="./resources/pdf.min.js"></script>
@@ -581,6 +586,7 @@ a { color:var(--blue); text-decoration:none; }
   #drawnPanel.mobile-drawing-fullscreen #signatureCanvas {
     width:100%;
     height:100%;
+    contain:strict;
   }
   #drawnPanel.mobile-drawing-fullscreen .drawing-help {
     flex:0 0 auto;
@@ -963,13 +969,25 @@ footer a{color:var(--blue)}
             <div class="form-group" style="margin-top:12px">
               <label for="signatureFont">Font style</label>
               <select class="form-control" id="signatureFont">
-                <option value="cursive">Cursive</option>
-                <option value="bold">Bold</option>
-                <option value="regular">Regular</option>
-                <option value="segoe-script">Signature script</option>
-                <option value="brush-script">Brush script</option>
-                <option value="segoe-print">Natural handwriting</option>
-                <option value="classic">Classic serif</option>
+                <optgroup label="Latin fonts">
+                  <option value="cursive">Cursive</option>
+                  <option value="bold">Bold</option>
+                  <option value="regular">Regular</option>
+                  <option value="segoe-script">Signature script</option>
+                  <option value="brush-script">Brush script</option>
+                  <option value="segoe-print">Natural handwriting</option>
+                  <option value="classic">Classic serif</option>
+                </optgroup>
+                <optgroup label="Chinese fonts">
+                  <option value="noto-serif-sc">Noto Serif SC — Traditional and refined</option>
+                  <option value="noto-sans-sc">Noto Sans SC — Clean and modern</option>
+                  <option value="ma-shan-zheng">Ma Shan Zheng — Brush calligraphy</option>
+                  <option value="zhi-mang-xing">Zhi Mang Xing — Flowing cursive</option>
+                  <option value="liu-jian-mao-cao">Liu Jian Mao Cao — Cursive style</option>
+                  <option value="chinese-kaiti">Chinese handwriting (KaiTi)</option>
+                  <option value="chinese-song">Chinese serif (Songti)</option>
+                  <option value="chinese-sans">Chinese sans-serif</option>
+                </optgroup>
               </select>
               <div class="field-note" style="margin-top:6px">Choose a style to preview it. Script fonts depend on the fonts available on your device.</div>
             </div>
@@ -1000,7 +1018,7 @@ footer a{color:var(--blue)}
               <input type="checkbox" id="removeWhiteBackground" checked style="width:auto">
               Remove white paper background
             </label>
-            <div class="field-note" style="margin-top:5px">White and near-white pixels will be made transparent so the signature blends into the PDF.</div>
+            <div class="field-note" style="margin-top:5px">Adaptive background removal estimates local paper tone to reduce shadows, paper texture, and edge halos while preserving smooth signature strokes.</div>
           </div>
 
           <div class="form-group" style="margin-top:14px">
@@ -1224,83 +1242,85 @@ $("saveOutputBtn").addEventListener("click", async () => {
   if (!pendingOutput) return;
 
   const output = pendingOutput;
-  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const ua = navigator.userAgent || "";
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) ||
+    (navigator.maxTouchPoints > 1 && /Mac|iPad/i.test(navigator.platform));
+  const isZip = output.filename.toLowerCase().endsWith(".zip");
+  const mimeType = output.blob.type || (isZip ? "application/zip" : "application/pdf");
 
+  function setSaveMessage(message, success = false) {
+    $("saveNote").textContent = message;
+    $("saveNote").style.color = success ? "var(--green)" : "";
+  }
+
+  // On phones, invoke the native share sheet directly from the button click.
+  // Avoid awaiting an async capability probe before window.open(), because
+  // mobile Safari may then treat the PDF tab as an unsolicited popup.
+  if (isMobileDevice) {
+    const file = new File([output.blob], output.filename, { type:mimeType });
+    const canShareFile = !!(navigator.share && navigator.canShare &&
+      navigator.canShare({ files:[file] }));
+
+    if (canShareFile) {
+      try {
+        await navigator.share({ files:[file], title:output.filename });
+        setSaveMessage(isIOS
+          ? "In the share sheet, choose Save to Files to store the file."
+          : "Choose a save destination in the share menu to store the file.", true);
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        // If native sharing fails, continue to the viewer/download fallback.
+      }
+    }
+
+    // Open PDFs in the phone's built-in viewer when file sharing is not
+    // available. The viewer exposes its own Share/Download controls.
+    if (!isZip) {
+      const url = URL.createObjectURL(output.blob);
+      const opened = window.open(url, "_blank");
+      if (opened) {
+        setSaveMessage(isIOS
+          ? "The PDF is open in a new tab. Tap Share, then choose Save to Files."
+          : "The PDF is open in a new tab. Use the viewer's Download or Save control.");
+        setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+        return;
+      }
+      URL.revokeObjectURL(url);
+    }
+
+    // Last-resort mobile fallback (also used for ZIP files).
+    downloadFallback(output.blob, output.filename);
+    setSaveMessage("A download was requested. If it does not appear, open your browser's menu and choose Downloads or Save file.");
+    return;
+  }
+
+  // Desktop: prefer a native save dialog and start in the Desktop folder.
   try {
     if (window.showSaveFilePicker) {
-      const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
       const handle = await window.showSaveFilePicker({
         suggestedName: output.filename,
-        ...(!isMobileDevice ? { startIn: "desktop" } : {}),
+        startIn: "desktop",
         types: [{
-          description: output.filename.toLowerCase().endsWith(".zip")
-            ? "ZIP archive"
-            : "PDF document",
-          accept: output.filename.toLowerCase().endsWith(".zip")
-            ? { "application/zip":[".zip"] }
-            : { "application/pdf":[".pdf"] }
+          description: isZip ? "ZIP archive" : "PDF document",
+          accept: isZip ? { "application/zip":[".zip"] } : { "application/pdf":[".pdf"] }
         }]
       });
-
       const writable = await handle.createWritable();
       await writable.write(output.blob);
       await writable.close();
-
-      $("saveNote").textContent = "File saved successfully.";
-      $("saveNote").style.color = "var(--green)";
+      setSaveMessage("File saved successfully.", true);
       return;
     }
-
-    // iOS Safari handles generated files most reliably through its native
-    // share sheet, where the user can choose "Save to Files".
-    if (isIOS && navigator.share && navigator.canShare) {
-      const file = new File([output.blob], output.filename, {
-        type: output.blob.type || (output.filename.toLowerCase().endsWith(".zip")
-          ? "application/zip" : "application/pdf")
-      });
-      if (navigator.canShare({ files:[file] })) {
-        await navigator.share({ files:[file], title:output.filename });
-        $("saveNote").textContent = "Choose Save to Files in the share menu to keep a copy.";
-        $("saveNote").style.color = "var(--green)";
-        return;
-      }
-    }
-
-    downloadFallback(output.blob, output.filename);
-    $("saveNote").textContent = isIOS
-      ? "If the file opens in a preview, tap Share and choose Save to Files."
-      : "The download has been started. Check your browser's Downloads.";
-    $("saveNote").style.color = "";
   } catch (error) {
     if (error.name === "AbortError") return;
-
-    // Some mobile browsers expose the picker API but do not fully support it.
-    // If the picker fails, fall back to the browser download/share workflow.
-    try {
-      if (isIOS && navigator.share && navigator.canShare) {
-        const file = new File([output.blob], output.filename, {
-          type: output.blob.type || (output.filename.toLowerCase().endsWith(".zip")
-            ? "application/zip" : "application/pdf")
-        });
-        if (navigator.canShare({ files:[file] })) {
-          await navigator.share({ files:[file], title:output.filename });
-          $("saveNote").textContent = "Choose Save to Files in the share menu to keep a copy.";
-          $("saveNote").style.color = "var(--green)";
-          return;
-        }
-      }
-      downloadFallback(output.blob, output.filename);
-      $("saveNote").textContent = isIOS
-        ? "If the file opens in a preview, tap Share and choose Save to Files."
-        : "The download has been started. Check your browser's Downloads.";
-      $("saveNote").style.color = "";
-    } catch (fallbackError) {
-      if (fallbackError.name !== "AbortError") {
-        $("saveNote").textContent = "Unable to save: " + fallbackError.message;
-        $("saveNote").style.color = "var(--red)";
-      }
-    }
+    // Fall through to a conventional desktop download if the picker fails.
   }
+
+  downloadFallback(output.blob, output.filename);
+  setSaveMessage("The download has been started. Check your browser's Downloads.");
 });
 
 $("discardOutputBtn").addEventListener("click", () => {
@@ -1908,9 +1928,37 @@ function createTypedSignatureCanvas() {
     "segoe-script": `italic ${fontSize}px "Segoe Script", "Brush Script MT", "Apple Chancery", cursive`,
     "brush-script": `${fontSize}px "Brush Script MT", "Segoe Script", "Apple Chancery", cursive`,
     "segoe-print": `${fontSize}px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive`,
+    // Google-hosted Chinese fonts are loaded when available; local system fonts
+    // provide graceful fallbacks when the network or Google Fonts is unavailable.
+    "noto-serif-sc": `${fontSize}px "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", "SimSun", serif`,
+    "noto-sans-sc": `${fontSize}px "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif`,
+    "ma-shan-zheng": `${fontSize}px "Ma Shan Zheng", "STKaiti", "KaiTi", "楷体", cursive`,
+    "zhi-mang-xing": `${fontSize}px "Zhi Mang Xing", "STXingkai", "KaiTi", "楷体", cursive`,
+    "liu-jian-mao-cao": `${fontSize}px "Liu Jian Mao Cao", "STXingkai", "KaiTi", "楷体", cursive`,
+    // Additional system-font choices retained for compatibility.
+    "chinese-kaiti": `${fontSize}px "KaiTi", "楷体", "STKaiti", "Kaiti SC", "KaiTi SC", "Noto Serif CJK SC", serif`,
+    "chinese-song": `${fontSize}px "SimSun", "宋体", "Songti SC", "Noto Serif CJK SC", serif`,
+    "chinese-sans": `${fontSize}px "Microsoft YaHei", "微软雅黑", "PingFang SC", "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif`,
     "classic": `italic ${fontSize}px Georgia, serif`
   };
   ctx.font = fontMap[style] || fontMap["cursive"];
+
+  // Canvas may initially draw with a fallback while a web font is downloading.
+  // Once the selected font is ready, refresh the preview so the embedded PNG
+  // uses the intended typeface rather than the temporary fallback.
+  if (document.fonts && style in fontMap && !document.fonts.check(fontMap[style], text)) {
+    window.__pendingSignatureFonts ||= new Set();
+    const fontKey = style + "|" + text;
+    if (!window.__pendingSignatureFonts.has(fontKey)) {
+      window.__pendingSignatureFonts.add(fontKey);
+      document.fonts.load(fontMap[style], text).then(() => {
+        window.__pendingSignatureFonts.delete(fontKey);
+        if ($("signatureFont").value === style && $("typedSignature").value.trim() === text) {
+          refreshSignaturePreview();
+        }
+      }).catch(() => window.__pendingSignatureFonts.delete(fontKey));
+    }
+  }
 
   const metrics = ctx.measureText(text);
   const ascent = Math.max(metrics.actualBoundingBoxAscent || fontSize * 0.72, fontSize * 0.55);
@@ -1933,46 +1981,41 @@ function createTypedSignatureCanvas() {
 }
 
 function createDrawnSignatureCanvas() {
-  if (!signatureHasInk) {
+  if (!signatureHasInk || !signatureStrokes.length) {
     throw new Error("Please draw your signature first.");
   }
 
-  const canvas = document.createElement("canvas");
-  canvas.width = signatureCanvas.width;
-  canvas.height = signatureCanvas.height;
-
-  const ctx = canvas.getContext("2d", {willReadFrequently:true});
-  ctx.drawImage(signatureCanvas,0,0);
-
-  ctx.globalCompositeOperation = "source-in";
-  ctx.fillStyle = $("signatureColor").value;
-  ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.globalCompositeOperation = "source-over";
-
-  // Crop the transparent canvas to the actual handwritten strokes. This keeps
-  // the PDF preview proportional to the signature's real width and height.
-  const pixels = ctx.getImageData(0,0,canvas.width,canvas.height).data;
-  let minX=canvas.width, minY=canvas.height, maxX=-1, maxY=-1;
-  for (let y=0; y<canvas.height; y++) {
-    for (let x=0; x<canvas.width; x++) {
-      if (pixels[(y*canvas.width+x)*4+3] > 8) {
-        if (x<minX) minX=x;
-        if (x>maxX) maxX=x;
-        if (y<minY) minY=y;
-        if (y>maxY) maxY=y;
-      }
+  // Determine the ink bounds from the stored stroke points instead of reading
+  // every pixel of the large canvas. This avoids a costly full-canvas scan.
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const stroke of signatureStrokes) {
+    for (const point of stroke) {
+      if (point.x < minX) minX = point.x;
+      if (point.y < minY) minY = point.y;
+      if (point.x > maxX) maxX = point.x;
+      if (point.y > maxY) maxY = point.y;
     }
   }
-  if (maxX < minX || maxY < minY) {
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
     throw new Error("Please draw your signature first.");
   }
-  const pad = Math.max(24, Math.round(Math.max(maxX-minX+1,maxY-minY+1)*0.025));
-  minX=Math.max(0,minX-pad); minY=Math.max(0,minY-pad);
-  maxX=Math.min(canvas.width-1,maxX+pad); maxY=Math.min(canvas.height-1,maxY+pad);
-  const cropped=document.createElement("canvas");
-  cropped.width=maxX-minX+1;
-  cropped.height=maxY-minY+1;
-  cropped.getContext("2d").drawImage(canvas,minX,minY,cropped.width,cropped.height,0,0,cropped.width,cropped.height);
+
+  const pad = Math.max(24, Math.round(signatureCanvas.width / 90));
+  minX = Math.max(0, Math.floor(minX - pad));
+  minY = Math.max(0, Math.floor(minY - pad));
+  maxX = Math.min(signatureCanvas.width, Math.ceil(maxX + pad));
+  maxY = Math.min(signatureCanvas.height, Math.ceil(maxY + pad));
+
+  const cropped = document.createElement("canvas");
+  cropped.width = Math.max(1, maxX - minX);
+  cropped.height = Math.max(1, maxY - minY);
+  const ctx = cropped.getContext("2d");
+  ctx.drawImage(signatureCanvas, minX, minY, cropped.width, cropped.height,
+    0, 0, cropped.width, cropped.height);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = $("signatureColor").value;
+  ctx.fillRect(0, 0, cropped.width, cropped.height);
+  ctx.globalCompositeOperation = "source-over";
   return cropped;
 }
 
@@ -1990,95 +2033,211 @@ function createImageSignatureCanvas() {
   canvas.width = Math.max(1, Math.round(uploadedSignatureImage.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(uploadedSignatureImage.naturalHeight * scale));
 
-  const ctx = canvas.getContext("2d", {willReadFrequently:true});
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(uploadedSignatureImage, 0, 0, canvas.width, canvas.height);
-
   if (!$("removeWhiteBackground").checked) return canvas;
 
   const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const pixels = imageData.data;
-  const w = canvas.width, h = canvas.height;
+  const w = canvas.width;
+  const h = canvas.height;
 
-  // Estimate the paper/background tone from narrow strips along all four edges.
-  // This works better than a fixed RGB threshold for off-white paper and mild shadows.
-  const samples = [];
-  const stepX = Math.max(1, Math.floor(w / 100));
-  const stepY = Math.max(1, Math.floor(h / 100));
-  const addSample = (x, y) => {
-    const k = (y * w + x) * 4;
-    const r = pixels[k], g = pixels[k + 1], b = pixels[k + 2];
-    const brightness = (r + g + b) / 3;
-    const spread = Math.max(r,g,b) - Math.min(r,g,b);
-    if (brightness > 145 && spread < 65) samples.push([r,g,b]);
-  };
-  for (let x=0; x<w; x+=stepX) { addSample(x,0); addSample(x,h-1); }
-  for (let y=0; y<h; y+=stepY) { addSample(0,y); addSample(w-1,y); }
+  // Estimate the local paper color on a coarse grid. Using local estimates
+  // instead of one global white point helps remove uneven lighting and shadows.
+  const tileSize = 48;
+  const cols = Math.ceil(w / tileSize);
+  const rows = Math.ceil(h / tileSize);
+  const bgR = new Float32Array(cols * rows);
+  const bgG = new Float32Array(cols * rows);
+  const bgB = new Float32Array(cols * rows);
+  const bgL = new Float32Array(cols * rows);
 
+  const luminance = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
   const median = values => {
-    values.sort((a,b)=>a-b);
-    return values[Math.floor(values.length/2)] || 245;
+    values.sort((a, b) => a - b);
+    return values.length ? values[Math.floor(values.length / 2)] : 245;
   };
-  const bg = samples.length
-    ? [0,1,2].map(c=>median(samples.map(v=>v[c])))
-    : [255,255,255];
 
-  // Build a luminance-based alpha matte. Light gray paper and soft shadows are
-  // suppressed much more strongly than in the previous color-distance-only pass.
-  // Dark ink remains opaque; intermediate values preserve anti-aliased stroke edges.
-  for (let i=0; i<pixels.length; i+=4) {
-    const r=pixels[i], g=pixels[i+1], b=pixels[i+2];
-    const luminance=0.2126*r + 0.7152*g + 0.0722*b;
-    const chroma=Math.max(r,g,b)-Math.min(r,g,b);
+  for (let gy = 0; gy < rows; gy++) {
+    for (let gx = 0; gx < cols; gx++) {
+      const x0 = gx * tileSize;
+      const y0 = gy * tileSize;
+      const x1 = Math.min(w, x0 + tileSize);
+      const y1 = Math.min(h, y0 + tileSize);
+      const sampleR = [], sampleG = [], sampleB = [], sampleL = [];
+      const stepX = Math.max(2, Math.floor((x1 - x0) / 12));
+      const stepY = Math.max(2, Math.floor((y1 - y0) / 12));
 
-    // Neutral/light pixels are treated as paper, including gray illumination falloff.
-    // Saturated dark ink is retained even when its average brightness is moderate.
-    let inkAlpha=Math.max(0,Math.min(1,(185-luminance)/90));
-    if (chroma > 28 && luminance < 190) {
-      inkAlpha=Math.max(inkAlpha,Math.min(1,(chroma-18)/75));
-    }
-    // Remove the faint gray veil left by camera noise and paper texture.
-    if (luminance > 175 && chroma < 55) inkAlpha *= 0.35;
-    pixels[i+3]=Math.round(pixels[i+3]*inkAlpha);
+      for (let y = y0; y < y1; y += stepY) {
+        for (let x = x0; x < x1; x += stepX) {
+          const k = (y * w + x) * 4;
+          if (pixels[k + 3] < 160) continue;
+          const r = pixels[k], g = pixels[k + 1], b = pixels[k + 2];
+          const l = luminance(r, g, b);
+          // Exclude very dark ink; the brighter local pixels represent paper.
+          if (l > 65) {
+            sampleR.push(r); sampleG.push(g); sampleB.push(b); sampleL.push(l);
+          }
+        }
+      }
 
-    // Decontaminate partially transparent pixels so gray paper does not create
-    // a visible halo when the signature is composited onto the PDF.
-    if (inkAlpha > 0.02 && inkAlpha < 0.98) {
-      const neutral=Math.min(r,g,b);
-      pixels[i]=Math.max(0,Math.min(255,Math.round((r-neutral*(1-inkAlpha))/Math.max(inkAlpha,0.02))));
-      pixels[i+1]=Math.max(0,Math.min(255,Math.round((g-neutral*(1-inkAlpha))/Math.max(inkAlpha,0.02))));
-      pixels[i+2]=Math.max(0,Math.min(255,Math.round((b-neutral*(1-inkAlpha))/Math.max(inkAlpha,0.02))));
-    }
-  }
-  ctx.putImageData(imageData,0,0);
-
-  // Crop away transparent paper margins.
-  const updated=ctx.getImageData(0,0,w,h).data;
-  let minX=w,minY=h,maxX=-1,maxY=-1;
-  for(let y=0;y<h;y++){
-    for(let x=0;x<w;x++){
-      if(updated[(y*w+x)*4+3]>28){
-        if(x<minX)minX=x;
-        if(y<minY)minY=y;
-        if(x>maxX)maxX=x;
-        if(y>maxY)maxY=y;
+      const index = gy * cols + gx;
+      if (sampleL.length) {
+        const cutoff = [...sampleL].sort((a, b) => a - b)[Math.floor(sampleL.length * 0.58)];
+        const paperR = [], paperG = [], paperB = [];
+        for (let i = 0; i < sampleL.length; i++) {
+          if (sampleL[i] >= cutoff) {
+            paperR.push(sampleR[i]); paperG.push(sampleG[i]); paperB.push(sampleB[i]);
+          }
+        }
+        bgR[index] = median(paperR);
+        bgG[index] = median(paperG);
+        bgB[index] = median(paperB);
+        bgL[index] = luminance(bgR[index], bgG[index], bgB[index]);
+      } else {
+        bgR[index] = bgG[index] = bgB[index] = 245;
+        bgL[index] = 245;
       }
     }
   }
-  if(maxX<minX || maxY<minY){
-    throw new Error("The signature could not be separated from the background. Try a brighter, evenly lit photo with dark ink on plain white paper, or turn off background removal.");
+
+  // Fill empty/dark tiles from the nearest usable neighboring paper estimate.
+  for (let i = 0; i < bgL.length; i++) {
+    if (bgL[i] > 65) continue;
+    let best = -1, bestDistance = Infinity;
+    const tx = i % cols, ty = Math.floor(i / cols);
+    for (let radius = 1; radius <= Math.max(cols, rows) && best < 0; radius++) {
+      for (let yy = Math.max(0, ty - radius); yy <= Math.min(rows - 1, ty + radius); yy++) {
+        for (let xx = Math.max(0, tx - radius); xx <= Math.min(cols - 1, tx + radius); xx++) {
+          const j = yy * cols + xx;
+          const d = Math.abs(xx - tx) + Math.abs(yy - ty);
+          if (bgL[j] > 65 && d < bestDistance) { best = j; bestDistance = d; }
+        }
+      }
+    }
+    if (best >= 0) {
+      bgR[i] = bgR[best]; bgG[i] = bgG[best]; bgB[i] = bgB[best]; bgL[i] = bgL[best];
+    }
   }
 
-  const padding=Math.max(3,Math.round(Math.max(maxX-minX+1,maxY-minY+1)*0.035));
-  minX=Math.max(0,minX-padding); minY=Math.max(0,minY-padding);
-  maxX=Math.min(w-1,maxX+padding); maxY=Math.min(h-1,maxY+padding);
+  // Smooth the coarse paper map to avoid visible transitions between tiles.
+  const smoothGrid = source => {
+    const out = new Float32Array(source.length);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        let sum = 0, weight = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const xx = x + ox, yy = y + oy;
+            if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue;
+            const wt = (ox === 0 ? 2 : 1) * (oy === 0 ? 2 : 1);
+            sum += source[yy * cols + xx] * wt;
+            weight += wt;
+          }
+        }
+        out[y * cols + x] = sum / weight;
+      }
+    }
+    return out;
+  };
+  const paperR = smoothGrid(bgR);
+  const paperG = smoothGrid(bgG);
+  const paperB = smoothGrid(bgB);
+  const paperL = smoothGrid(bgL);
 
-  const cropped=document.createElement("canvas");
-  cropped.width=maxX-minX+1;
-  cropped.height=maxY-minY+1;
-  cropped.getContext("2d").drawImage(
-    canvas,minX,minY,cropped.width,cropped.height,
-    0,0,cropped.width,cropped.height
-  );
+  // Convert paper contrast into a feathered alpha mask. The soft transition
+  // retains anti-aliased ink edges while suppressing paper grain and shadows.
+  const smoothstep = (a, b, value) => {
+    const t = Math.max(0, Math.min(1, (value - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+
+  for (let y = 0; y < h; y++) {
+    const gy = Math.min(rows - 1, Math.floor(y / tileSize));
+    const gy2 = Math.min(rows - 1, gy + 1);
+    const fy = Math.max(0, Math.min(1, (y - (gy * tileSize + tileSize / 2)) / tileSize + 0.5));
+    for (let x = 0; x < w; x++) {
+      const gx = Math.min(cols - 1, Math.floor(x / tileSize));
+      const gx2 = Math.min(cols - 1, gx + 1);
+      const fx = Math.max(0, Math.min(1, (x - (gx * tileSize + tileSize / 2)) / tileSize + 0.5));
+      const i00 = gy * cols + gx, i10 = gy * cols + gx2;
+      const i01 = gy2 * cols + gx, i11 = gy2 * cols + gx2;
+      const topR = paperR[i00] * (1 - fx) + paperR[i10] * fx;
+      const bottomR = paperR[i01] * (1 - fx) + paperR[i11] * fx;
+      const topG = paperG[i00] * (1 - fx) + paperG[i10] * fx;
+      const bottomG = paperG[i01] * (1 - fx) + paperG[i11] * fx;
+      const topB = paperB[i00] * (1 - fx) + paperB[i10] * fx;
+      const bottomB = paperB[i01] * (1 - fx) + paperB[i11] * fx;
+      const topL = paperL[i00] * (1 - fx) + paperL[i10] * fx;
+      const bottomL = paperL[i01] * (1 - fx) + paperL[i11] * fx;
+
+      const k = (y * w + x) * 4;
+      const originalAlpha = pixels[k + 3] / 255;
+      if (originalAlpha <= 0) continue;
+      const r = pixels[k], g = pixels[k + 1], b = pixels[k + 2];
+      const pr = topR * (1 - fy) + bottomR * fy;
+      const pg = topG * (1 - fy) + bottomG * fy;
+      const pb = topB * (1 - fy) + bottomB * fy;
+      const pl = topL * (1 - fy) + bottomL * fy;
+      const lum = luminance(r, g, b);
+      const contrast = pl - lum;
+      const colorDistance = Math.sqrt((r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2);
+
+      // Luminance is the main signal for dark ink. Color distance also helps
+      // retain blue or red ink against slightly tinted paper.
+      const inkStrength = Math.max(contrast, colorDistance * 0.48);
+      let alpha = smoothstep(7, 52, inkStrength) * originalAlpha;
+
+      // Suppress low-level sensor noise and faint paper texture without
+      // hard-thresholding the anti-aliased outline of the handwriting.
+      if (inkStrength < 13) alpha *= 0.35;
+      if (alpha < 0.012) alpha = 0;
+
+      // Remove the paper tint from partially transparent edge pixels to avoid
+      // white/gray halos when the signature is placed over colored PDF content.
+      if (alpha > 0.015 && alpha < 0.995) {
+        const inv = 1 / Math.max(alpha, 0.04);
+        pixels[k] = Math.max(0, Math.min(255, Math.round((r - pr * (1 - alpha)) * inv)));
+        pixels[k + 1] = Math.max(0, Math.min(255, Math.round((g - pg * (1 - alpha)) * inv)));
+        pixels[k + 2] = Math.max(0, Math.min(255, Math.round((b - pb * (1 - alpha)) * inv)));
+      }
+      pixels[k + 3] = Math.round(alpha * 255);
+    }
+  }
+  ctx.putImageData(imageData, 0, 0);
+
+  // Find the visible ink bounds, ignoring extremely faint residual noise.
+  const result = ctx.getImageData(0, 0, w, h).data;
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (result[(y * w + x) * 4 + 3] > 20) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < minX || maxY < minY) {
+    throw new Error("The signature could not be separated from the background. Try a clearer, evenly lit image with dark ink on plain paper, or turn off background removal.");
+  }
+
+  const inkWidth = maxX - minX + 1;
+  const inkHeight = maxY - minY + 1;
+  const padding = Math.max(3, Math.round(Math.max(inkWidth, inkHeight) * 0.025));
+  minX = Math.max(0, minX - padding);
+  minY = Math.max(0, minY - padding);
+  maxX = Math.min(w - 1, maxX + padding);
+  maxY = Math.min(h - 1, maxY + padding);
+
+  const cropped = document.createElement("canvas");
+  cropped.width = maxX - minX + 1;
+  cropped.height = maxY - minY + 1;
+  const croppedCtx = cropped.getContext("2d");
+  croppedCtx.imageSmoothingEnabled = true;
+  croppedCtx.imageSmoothingQuality = "high";
+  croppedCtx.drawImage(canvas, minX, minY, cropped.width, cropped.height, 0, 0, cropped.width, cropped.height);
   return cropped;
 }
 
@@ -2182,16 +2341,28 @@ function updateSignatureElement() {
 const signatureCanvas = $("signatureCanvas");
 const signatureContext = signatureCanvas.getContext("2d");
 
-signatureContext.lineWidth = 19.2;
+signatureContext.lineWidth = Math.max(6, signatureCanvas.width / 175);
 signatureContext.lineCap = "round";
 signatureContext.lineJoin = "round";
 signatureContext.strokeStyle = $("signatureColor").value;
 
 let signatureStrokes = [];
 let currentSignatureStroke = null;
+let signaturePreviewTimer = null;
+
+function scheduleSignaturePreview() {
+  if (signaturePreviewTimer !== null) return;
+  // Preview refreshes are intentionally throttled while drawing. Rebuilding
+  // the PDF overlay for every touch sample makes mobile devices feel sluggish.
+  signaturePreviewTimer = setTimeout(() => {
+    signaturePreviewTimer = null;
+    refreshSignaturePreview();
+  }, 55);
+}
 
 function setSignatureBrush() {
-  signatureContext.lineWidth = 19.2;
+  // Keep the brush visually consistent while using fewer backing pixels on phones.
+  signatureContext.lineWidth = Math.max(6, signatureCanvas.width / 175);
   signatureContext.lineCap = "round";
   signatureContext.lineJoin = "round";
   signatureContext.strokeStyle = $("signatureColor").value;
@@ -2241,8 +2412,8 @@ function redrawSignatureStrokes() {
 function resizeSignatureCanvas(newHeight, preserve = true) {
   const oldWidth = signatureCanvas.width;
   const oldHeight = signatureCanvas.height;
-  const newWidth = 3360;
-  newHeight = Math.max(900, Math.min(6000, Math.round(newHeight)));
+  const newWidth = window.matchMedia("(max-width:760px)").matches ? 1800 : 3360;
+  newHeight = Math.max(500, Math.min(3600, Math.round(newHeight)));
   if (oldWidth === newWidth && oldHeight === newHeight) return;
 
   const scaleX = newWidth / oldWidth;
@@ -2272,7 +2443,7 @@ signatureCanvas.addEventListener("pointerdown", event => {
   drawSignatureStroke(currentSignatureStroke);
   $("undoStrokeBtn").disabled = false;
   $("clearDrawingBtn").disabled = false;
-  refreshSignaturePreview();
+  scheduleSignaturePreview();
 });
 
 signatureCanvas.addEventListener("pointermove", event => {
@@ -2298,7 +2469,7 @@ signatureCanvas.addEventListener("pointermove", event => {
     }
     lastSignaturePoint = point;
   }
-  refreshSignaturePreview();
+  scheduleSignaturePreview();
 });
 
 function endDrawing() {
@@ -2309,6 +2480,11 @@ function endDrawing() {
   currentSignatureStroke = null;
   lastSignaturePoint = null;
   signatureContext.closePath();
+  if (signaturePreviewTimer !== null) {
+    clearTimeout(signaturePreviewTimer);
+    signaturePreviewTimer = null;
+  }
+  refreshSignaturePreview();
 }
 
 signatureCanvas.addEventListener("pointerup", endDrawing);
