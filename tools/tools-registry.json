@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "tools": [
+    {
+      "id": "random-sequence",
+      "title": "Random Seq",
+      "titleZh": "随机序列",
+      "path": "tools/random-sequence.html",
+      "pathZh": "tools/random-sequence-zh.html",
+      "category": "Sequence Tools",
+      "enabled": true,
+      "order": 10
+    },
+    {
+      "id": "demultiplex",
+      "title": "Demultiplex",
+      "titleZh": "FASTQ 拆分",
+      "path": "tools/demultiplex.html",
+      "pathZh": "tools/demultiplex-zh.html",
+      "category": "FASTQ Tools",
+      "enabled": true,
+      "order": 20
+    },
+    {
+      "id": "allele-visualization",
+      "title": "Visualization",
+      "titleZh": "等位基因可视化",
+      "path": "tools/allele-visualization.html",
+      "pathZh": "tools/allele-visualization-zh.html",
+      "category": "Sequence Analysis",
+      "enabled": true,
+      "order": 30
+    },
+    {
+      "id": "amplicon-analysis-pro",
+      "title": "AmpliconPro",
+      "titleZh": "扩增子分析 Pro",
+      "path": "tools/amplicon-analysis-Pro.html",
+      "pathZh": "tools/amplicon-analysis-Pro-zh.html",
+      "category": "Sequence Analysis",
+      "enabled": true,
+      "order": 40
+    },
+    {
+      "id": "sequence-alignment",
+      "title": "Alignment",
+      "titleZh": "序列比对",
+      "path": "tools/sequence-alignment.html",
+      "pathZh": "tools/sequence-alignment-zh.html",
+      "category": "Sequence Analysis",
+      "enabled": true,
+      "order": 50
+    },
+    {
+      "id": "grna-sequence-tools",
+      "title": "gRNA Design",
+      "titleZh": "gRNA 设计",
+      "path": "tools/grna-sequence-tools.html",
+      "pathZh": "tools/grna-sequence-tools-zh.html",
+      "category": "Genome Editing",
+      "enabled": true,
+      "order": 60
+    },
+    {
+      "id": "dna-sequence-analyzer",
+      "title": "DNA Analysis",
+      "titleZh": "DNA 序列分析",
+      "path": "tools/dna-sequence-analyzer.html",
+      "pathZh": "tools/dna-sequence-analyzer-zh.html",
+      "category": "Sequence Analysis",
+      "enabled": true,
+      "order": 70
+    },
+    {
+      "id": "sequence-utilities",
+      "title": "Sequence",
+      "titleZh": "序列工具",
+      "path": "tools/sequence-utilities.html",
+      "pathZh": "tools/sequence-utilities-zh.html",
+      "category": "Sequence Tools",
+      "enabled": true,
+      "order": 80
+    },
+    {
+      "id": "primer-design",
+      "title": "Primer",
+      "titleZh": "引物设计",
+      "path": "tools/primer-design.html",
+      "pathZh": "tools/primer-design-zh.html",
+      "category": "Sequence Tools",
+      "enabled": true,
+      "order": 90
+    },
+    {
+      "id": "pdf-tool",
+      "title": "PDF Tool",
+      "titleZh": "PDF 工具",
+      "path": "tools/pdf-tool.html",
+      "pathZh": "tools/pdf-tool-zh.html",
+      "category": "Utilities",
+      "enabled": true,
+      "order": 100
+    }
+  ]
+}
