@@ -581,6 +581,7 @@ a { color:var(--blue); text-decoration:none; }
   #drawnPanel.mobile-drawing-fullscreen #signatureCanvas {
     width:100%;
     height:100%;
+    contain:strict;
   }
   #drawnPanel.mobile-drawing-fullscreen .drawing-help {
     flex:0 0 auto;
@@ -1224,83 +1225,85 @@ $("saveOutputBtn").addEventListener("click", async () => {
   if (!pendingOutput) return;
 
   const output = pendingOutput;
-  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const ua = navigator.userAgent || "";
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) ||
+    (navigator.maxTouchPoints > 1 && /Mac|iPad/i.test(navigator.platform));
+  const isZip = output.filename.toLowerCase().endsWith(".zip");
+  const mimeType = output.blob.type || (isZip ? "application/zip" : "application/pdf");
 
+  function setSaveMessage(message, success = false) {
+    $("saveNote").textContent = message;
+    $("saveNote").style.color = success ? "var(--green)" : "";
+  }
+
+  // On phones, invoke the native share sheet directly from the button click.
+  // Avoid awaiting an async capability probe before window.open(), because
+  // mobile Safari may then treat the PDF tab as an unsolicited popup.
+  if (isMobileDevice) {
+    const file = new File([output.blob], output.filename, { type:mimeType });
+    const canShareFile = !!(navigator.share && navigator.canShare &&
+      navigator.canShare({ files:[file] }));
+
+    if (canShareFile) {
+      try {
+        await navigator.share({ files:[file], title:output.filename });
+        setSaveMessage(isIOS
+          ? "In the share sheet, choose Save to Files to store the file."
+          : "Choose a save destination in the share menu to store the file.", true);
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        // If native sharing fails, continue to the viewer/download fallback.
+      }
+    }
+
+    // Open PDFs in the phone's built-in viewer when file sharing is not
+    // available. The viewer exposes its own Share/Download controls.
+    if (!isZip) {
+      const url = URL.createObjectURL(output.blob);
+      const opened = window.open(url, "_blank");
+      if (opened) {
+        setSaveMessage(isIOS
+          ? "The PDF is open in a new tab. Tap Share, then choose Save to Files."
+          : "The PDF is open in a new tab. Use the viewer's Download or Save control.");
+        setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+        return;
+      }
+      URL.revokeObjectURL(url);
+    }
+
+    // Last-resort mobile fallback (also used for ZIP files).
+    downloadFallback(output.blob, output.filename);
+    setSaveMessage("A download was requested. If it does not appear, open your browser's menu and choose Downloads or Save file.");
+    return;
+  }
+
+  // Desktop: prefer a native save dialog and start in the Desktop folder.
   try {
     if (window.showSaveFilePicker) {
-      const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
       const handle = await window.showSaveFilePicker({
         suggestedName: output.filename,
-        ...(!isMobileDevice ? { startIn: "desktop" } : {}),
+        startIn: "desktop",
         types: [{
-          description: output.filename.toLowerCase().endsWith(".zip")
-            ? "ZIP archive"
-            : "PDF document",
-          accept: output.filename.toLowerCase().endsWith(".zip")
-            ? { "application/zip":[".zip"] }
-            : { "application/pdf":[".pdf"] }
+          description: isZip ? "ZIP archive" : "PDF document",
+          accept: isZip ? { "application/zip":[".zip"] } : { "application/pdf":[".pdf"] }
         }]
       });
-
       const writable = await handle.createWritable();
       await writable.write(output.blob);
       await writable.close();
-
-      $("saveNote").textContent = "File saved successfully.";
-      $("saveNote").style.color = "var(--green)";
+      setSaveMessage("File saved successfully.", true);
       return;
     }
-
-    // iOS Safari handles generated files most reliably through its native
-    // share sheet, where the user can choose "Save to Files".
-    if (isIOS && navigator.share && navigator.canShare) {
-      const file = new File([output.blob], output.filename, {
-        type: output.blob.type || (output.filename.toLowerCase().endsWith(".zip")
-          ? "application/zip" : "application/pdf")
-      });
-      if (navigator.canShare({ files:[file] })) {
-        await navigator.share({ files:[file], title:output.filename });
-        $("saveNote").textContent = "Choose Save to Files in the share menu to keep a copy.";
-        $("saveNote").style.color = "var(--green)";
-        return;
-      }
-    }
-
-    downloadFallback(output.blob, output.filename);
-    $("saveNote").textContent = isIOS
-      ? "If the file opens in a preview, tap Share and choose Save to Files."
-      : "The download has been started. Check your browser's Downloads.";
-    $("saveNote").style.color = "";
   } catch (error) {
     if (error.name === "AbortError") return;
-
-    // Some mobile browsers expose the picker API but do not fully support it.
-    // If the picker fails, fall back to the browser download/share workflow.
-    try {
-      if (isIOS && navigator.share && navigator.canShare) {
-        const file = new File([output.blob], output.filename, {
-          type: output.blob.type || (output.filename.toLowerCase().endsWith(".zip")
-            ? "application/zip" : "application/pdf")
-        });
-        if (navigator.canShare({ files:[file] })) {
-          await navigator.share({ files:[file], title:output.filename });
-          $("saveNote").textContent = "Choose Save to Files in the share menu to keep a copy.";
-          $("saveNote").style.color = "var(--green)";
-          return;
-        }
-      }
-      downloadFallback(output.blob, output.filename);
-      $("saveNote").textContent = isIOS
-        ? "If the file opens in a preview, tap Share and choose Save to Files."
-        : "The download has been started. Check your browser's Downloads.";
-      $("saveNote").style.color = "";
-    } catch (fallbackError) {
-      if (fallbackError.name !== "AbortError") {
-        $("saveNote").textContent = "Unable to save: " + fallbackError.message;
-        $("saveNote").style.color = "var(--red)";
-      }
-    }
+    // Fall through to a conventional desktop download if the picker fails.
   }
+
+  downloadFallback(output.blob, output.filename);
+  setSaveMessage("The download has been started. Check your browser's Downloads.");
 });
 
 $("discardOutputBtn").addEventListener("click", () => {
@@ -1933,46 +1936,41 @@ function createTypedSignatureCanvas() {
 }
 
 function createDrawnSignatureCanvas() {
-  if (!signatureHasInk) {
+  if (!signatureHasInk || !signatureStrokes.length) {
     throw new Error("Please draw your signature first.");
   }
 
-  const canvas = document.createElement("canvas");
-  canvas.width = signatureCanvas.width;
-  canvas.height = signatureCanvas.height;
-
-  const ctx = canvas.getContext("2d", {willReadFrequently:true});
-  ctx.drawImage(signatureCanvas,0,0);
-
-  ctx.globalCompositeOperation = "source-in";
-  ctx.fillStyle = $("signatureColor").value;
-  ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.globalCompositeOperation = "source-over";
-
-  // Crop the transparent canvas to the actual handwritten strokes. This keeps
-  // the PDF preview proportional to the signature's real width and height.
-  const pixels = ctx.getImageData(0,0,canvas.width,canvas.height).data;
-  let minX=canvas.width, minY=canvas.height, maxX=-1, maxY=-1;
-  for (let y=0; y<canvas.height; y++) {
-    for (let x=0; x<canvas.width; x++) {
-      if (pixels[(y*canvas.width+x)*4+3] > 8) {
-        if (x<minX) minX=x;
-        if (x>maxX) maxX=x;
-        if (y<minY) minY=y;
-        if (y>maxY) maxY=y;
-      }
+  // Determine the ink bounds from the stored stroke points instead of reading
+  // every pixel of the large canvas. This avoids a costly full-canvas scan.
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const stroke of signatureStrokes) {
+    for (const point of stroke) {
+      if (point.x < minX) minX = point.x;
+      if (point.y < minY) minY = point.y;
+      if (point.x > maxX) maxX = point.x;
+      if (point.y > maxY) maxY = point.y;
     }
   }
-  if (maxX < minX || maxY < minY) {
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
     throw new Error("Please draw your signature first.");
   }
-  const pad = Math.max(24, Math.round(Math.max(maxX-minX+1,maxY-minY+1)*0.025));
-  minX=Math.max(0,minX-pad); minY=Math.max(0,minY-pad);
-  maxX=Math.min(canvas.width-1,maxX+pad); maxY=Math.min(canvas.height-1,maxY+pad);
-  const cropped=document.createElement("canvas");
-  cropped.width=maxX-minX+1;
-  cropped.height=maxY-minY+1;
-  cropped.getContext("2d").drawImage(canvas,minX,minY,cropped.width,cropped.height,0,0,cropped.width,cropped.height);
+
+  const pad = Math.max(24, Math.round(signatureCanvas.width / 90));
+  minX = Math.max(0, Math.floor(minX - pad));
+  minY = Math.max(0, Math.floor(minY - pad));
+  maxX = Math.min(signatureCanvas.width, Math.ceil(maxX + pad));
+  maxY = Math.min(signatureCanvas.height, Math.ceil(maxY + pad));
+
+  const cropped = document.createElement("canvas");
+  cropped.width = Math.max(1, maxX - minX);
+  cropped.height = Math.max(1, maxY - minY);
+  const ctx = cropped.getContext("2d");
+  ctx.drawImage(signatureCanvas, minX, minY, cropped.width, cropped.height,
+    0, 0, cropped.width, cropped.height);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = $("signatureColor").value;
+  ctx.fillRect(0, 0, cropped.width, cropped.height);
+  ctx.globalCompositeOperation = "source-over";
   return cropped;
 }
 
@@ -2182,16 +2180,28 @@ function updateSignatureElement() {
 const signatureCanvas = $("signatureCanvas");
 const signatureContext = signatureCanvas.getContext("2d");
 
-signatureContext.lineWidth = 19.2;
+signatureContext.lineWidth = Math.max(6, signatureCanvas.width / 175);
 signatureContext.lineCap = "round";
 signatureContext.lineJoin = "round";
 signatureContext.strokeStyle = $("signatureColor").value;
 
 let signatureStrokes = [];
 let currentSignatureStroke = null;
+let signaturePreviewTimer = null;
+
+function scheduleSignaturePreview() {
+  if (signaturePreviewTimer !== null) return;
+  // Preview refreshes are intentionally throttled while drawing. Rebuilding
+  // the PDF overlay for every touch sample makes mobile devices feel sluggish.
+  signaturePreviewTimer = setTimeout(() => {
+    signaturePreviewTimer = null;
+    refreshSignaturePreview();
+  }, 55);
+}
 
 function setSignatureBrush() {
-  signatureContext.lineWidth = 19.2;
+  // Keep the brush visually consistent while using fewer backing pixels on phones.
+  signatureContext.lineWidth = Math.max(6, signatureCanvas.width / 175);
   signatureContext.lineCap = "round";
   signatureContext.lineJoin = "round";
   signatureContext.strokeStyle = $("signatureColor").value;
@@ -2241,8 +2251,8 @@ function redrawSignatureStrokes() {
 function resizeSignatureCanvas(newHeight, preserve = true) {
   const oldWidth = signatureCanvas.width;
   const oldHeight = signatureCanvas.height;
-  const newWidth = 3360;
-  newHeight = Math.max(900, Math.min(6000, Math.round(newHeight)));
+  const newWidth = window.matchMedia("(max-width:760px)").matches ? 1800 : 3360;
+  newHeight = Math.max(500, Math.min(3600, Math.round(newHeight)));
   if (oldWidth === newWidth && oldHeight === newHeight) return;
 
   const scaleX = newWidth / oldWidth;
@@ -2272,7 +2282,7 @@ signatureCanvas.addEventListener("pointerdown", event => {
   drawSignatureStroke(currentSignatureStroke);
   $("undoStrokeBtn").disabled = false;
   $("clearDrawingBtn").disabled = false;
-  refreshSignaturePreview();
+  scheduleSignaturePreview();
 });
 
 signatureCanvas.addEventListener("pointermove", event => {
@@ -2298,7 +2308,7 @@ signatureCanvas.addEventListener("pointermove", event => {
     }
     lastSignaturePoint = point;
   }
-  refreshSignaturePreview();
+  scheduleSignaturePreview();
 });
 
 function endDrawing() {
@@ -2309,6 +2319,11 @@ function endDrawing() {
   currentSignatureStroke = null;
   lastSignaturePoint = null;
   signatureContext.closePath();
+  if (signaturePreviewTimer !== null) {
+    clearTimeout(signaturePreviewTimer);
+    signaturePreviewTimer = null;
+  }
+  refreshSignaturePreview();
 }
 
 signatureCanvas.addEventListener("pointerup", endDrawing);
