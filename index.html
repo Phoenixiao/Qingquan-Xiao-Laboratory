@@ -1070,13 +1070,14 @@
 
     (async function updateVisitorCount() {
 
+      // Cloudflare Worker is the sole analytics backend.
       const API_ENDPOINTS = [
-        "https://1537226783-dhv7md2cmx.ap-guangzhou.tencentscf.com",
         "https://qxl-lab-global-analytics.phoenixqqxiao.workers.dev"
       ];
 
       // MUST be identical on English and Chinese pages.
-      const STORAGE_KEY = "qxl_lab_visit_recorded_session_v2";
+      // Must match the key used by index-zh.html.
+      const STORAGE_KEY = "qxl-lab-visit-recorded-v1";
       const counter = document.getElementById("visitor-count");
       if (!counter) return;
 
