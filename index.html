@@ -1047,207 +1047,67 @@
   <script>
 
     // ============================================================
-    // VISITOR COUNTER
+    // VISITOR COUNTER - CounterAPI
     //
     // One visit per browser tab session.
-    //
-    // Refresh:
-    // No additional visit.
-    //
-    // English <-> Chinese:
-    // No additional visit.
-    //
-    // Close tab and open website again:
-    // New visit.
-    //
-    // Close browser and open website again:
-    // New visit, provided the browser does not restore the old tab
-    // session.
-    //
-    // Clear website data:
-    // New visit.
+    // Refresh and English/Chinese language switching do not add visits.
     // ============================================================
 
     (async function updateVisitorCount() {
-
-      // Cloudflare Worker is the sole analytics backend.
-      const API_ENDPOINTS = [
-        "https://qingquan-xiao-lab-analytics.phoenixqqxiao.workers.dev"
-      ];
+      const API_URL =
+        "https://counterapi.com/api/phoenixiao.github.io/view/qingquan-xiao-lab?startNumber=83";
 
       // MUST be identical on English and Chinese pages.
-      // Must match the key used by index-zh.html.
       const STORAGE_KEY = "qxl-lab-visit-recorded-v1";
       const counter = document.getElementById("visitor-count");
       if (!counter) return;
 
-
-      // ------------------------------------------------------------
-      // Check whether this tab has already recorded a visit.
-      // ------------------------------------------------------------
-
       let storageAvailable = true;
       let alreadyRecorded = false;
+
       try {
         alreadyRecorded =
           sessionStorage.getItem(STORAGE_KEY) === "1";
-        } catch (error) {
+      } catch (error) {
         storageAvailable = false;
-        console.warn(
-          "sessionStorage is unavailable.",
-          error
-        );
-
+        console.warn("sessionStorage is unavailable.", error);
       }
 
-
-      // ------------------------------------------------------------
-      // GET: Read current total visits.
-      // ------------------------------------------------------------
-
-      async function requestCount(baseUrl) {
-        const response = await fetch(
-          `${baseUrl}/api/count`,
-          {
-            method: "GET",
-            cache: "no-store"
-          }
-        );
-        if (!response.ok) {
-          throw new Error(
-            `Count request failed (${response.status})`
-          );
-          }
-
-        const data = await response.json();
-        if (
-          !data ||
-          !data.success ||
-          data.total_visits === undefined
-        ) {
-          throw new Error(
-            (data && data.error) ||
-            "Invalid count response"
-          );
-          }
-        return data.total_visits;
-        }
-
-
-      // ------------------------------------------------------------
-      // POST: Record one visit.
-      // ------------------------------------------------------------
-
-      async function recordVisit(baseUrl) {
-
-        const response = await fetch(
-          `${baseUrl}/api/visit`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({}),
-            cache: "no-store"
-          }
-        );
-        if (!response.ok) {
-          throw new Error(
-            `Visit request failed (${response.status})`
-          );
-          }
-
-        const data = await response.json();
-        if (
-          !data ||
-          !data.success ||
-          data.total_visits === undefined
-        ) {
-          throw new Error(
-            (data && data.error) ||
-            "Invalid visit response"
-          );
-          }
-        return data.total_visits;
-        }
-
-
-      // ------------------------------------------------------------
-      // API failover:
-      // Tencent Cloud SCF first, Cloudflare Worker second.
-      // ------------------------------------------------------------
-
-      async function tryEndpoints(requestFunction) {
-        let lastError;
-        for (const baseUrl of API_ENDPOINTS) {
-          try {
-            return await requestFunction(baseUrl);
-            } catch (error) {
-            lastError = error;
-            console.warn(
-              `Visitor API failed: ${baseUrl}`,
-              error
-            );
-            }
-          }
-        throw lastError ||
-          new Error("All visitor APIs are unavailable");
-        }
-
-
-      // ------------------------------------------------------------
-      // Main counting logic.
-      // ------------------------------------------------------------
-
       try {
-        let totalVisits;
-        if (!storageAvailable) {
+        const readOnly = !storageAvailable || alreadyRecorded;
 
-          // Fail safely if browser storage is blocked.
-          // Read the total but do not POST repeatedly.
-
-          console.warn(
-            "Visit recording skipped because sessionStorage is unavailable."
-          );
-          totalVisits = await tryEndpoints(requestCount);
-          } else if (!alreadyRecorded) {
-
-          // FIRST VISIT IN THIS TAB SESSION.
-          //
-          // Save the flag BEFORE sending POST.
-          // Refreshing and switching languages will not count again.
-
+        if (!readOnly) {
+          // Set the flag before the request to prevent duplicate visits on refresh.
           sessionStorage.setItem(STORAGE_KEY, "1");
-          totalVisits = await tryEndpoints(recordVisit);
-          } else {
-
-          // ALREADY RECORDED IN THIS TAB SESSION.
-          //
-          // Only GET the current total.
-          // No additional visit is recorded.
-
-          totalVisits = await tryEndpoints(requestCount);
-          }
-
-
-        // ----------------------------------------------------------
-        // Display visitor count.
-        // ----------------------------------------------------------
-
-        const numericTotal = Number(totalVisits);
-        if (!Number.isFinite(numericTotal)) {
-          throw new Error("Invalid visit count value");
-          }
-        counter.textContent =
-          numericTotal.toLocaleString("en-US");
-        } catch (error) {
-        console.error(
-          "Visitor statistics error:",
-          error
-        );
-        counter.textContent = "Unavailable";
         }
-      })();
+
+        const requestUrl = readOnly
+          ? API_URL + "&readOnly=true"
+          : API_URL;
+
+        const response = await fetch(requestUrl, {
+          method: "GET",
+          cache: "no-store"
+        });
+
+        if (!response.ok) {
+          throw new Error("CounterAPI request failed (" + response.status + ")");
+        }
+
+        const data = await response.json();
+        const totalVisits = Number(data && data.value);
+
+        if (!Number.isFinite(totalVisits)) {
+          throw new Error("Invalid CounterAPI response");
+        }
+
+        counter.textContent =
+          totalVisits.toLocaleString("en-US");
+      } catch (error) {
+        console.error("Visitor statistics error:", error);
+        counter.textContent = "Unavailable";
+      }
+    })();
 
 
     // ============================================================
