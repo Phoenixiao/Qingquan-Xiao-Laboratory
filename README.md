@@ -11,7 +11,7 @@ Prior to joining Zhejiang University, Dr. Xiao was a postdoctoral fellow at the 
 
 Dr. Xiao was selected for the Shanghai Postdoctoral Excellence Program, and his work has been published in *Nature Biotechnology*, *Nature Methods*, *Nature Chemical Biology*, *Science Translational Medicine*, *Advanced Science*, *Journal of Clinical Investigation*, and *Cell Discovery*, with contributions as a first, co-first, or co-corresponding author. Dr. Xiao also serves as a peer reviewer for scientific journals and academic publishers, evaluating manuscripts and book chapters.
 
-**Email:** qqxiao@@zju.edu.cn
+**Email:** qqxiao@zju.edu.cn
 
 **Website:** [Qingquan Xiao](http://www.imedlab.net/NewsDetail.aspx?ID=860)
 
