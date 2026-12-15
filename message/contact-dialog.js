@@ -19,10 +19,10 @@
     limit: "（最多 500 字符）",
     remaining: count => "还可输入 " + count + " 个字符",
     notice: "您的留言和回复邮箱会发送给实验室。",
-    confidentiality: "请勿通过此表单发送涉密信息、未公开的研究数据或敏感个人信息。",
+    confidentiality: "请勿通过此表单发送涉密信息、未公开的数据或敏感个人信息。",
     send: "发送",
     sending: "发送中…",
-    empty: "请输入留言。",
+    invalidMessage: "请输入留言内容，不能只有空格或标点。",
     tooLong: "留言不能超过 500 字符。",
     rejected: "留言未能提交，已保留您填写的内容。",
     disconnected: "无法确认留言是否发出，已保留您填写的内容。",
@@ -41,10 +41,10 @@
     limit: "(up to 500 characters)",
     remaining: count => count + (count === 1 ? " character remaining" : " characters remaining"),
     notice: "Your message and reply address will be sent to the lab.",
-    confidentiality: "Please do not submit confidential information, unpublished research data, or sensitive personal information through this form.",
+    confidentiality: "Please do not submit confidential information, unpublished data, or sensitive personal information through this form.",
     send: "Send",
     sending: "Sending…",
-    empty: "Please enter a message.",
+    invalidMessage: "Please enter a message that contains more than whitespace or punctuation.",
     tooLong: "Please keep your message to 500 characters or fewer.",
     rejected: "The form service did not confirm your message. Your text has been kept.",
     disconnected: "Could not confirm that your message was sent. Your text has been kept.",
@@ -175,8 +175,8 @@
     event.preventDefault();
     if (button.disabled) return;
 
-    if (!message.value.trim()) {
-      setStatus(copy.empty, "error");
+    if (!/[^\s\p{P}\p{Cf}]/u.test(message.value)) {
+      setStatus(copy.invalidMessage, "error");
       message.focus();
       return;
     }
