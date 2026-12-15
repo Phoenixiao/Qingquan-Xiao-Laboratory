@@ -1,12 +1,14 @@
 "use strict";
 
 (function () {
-  const trigger = document.querySelector(".lab-message-trigger");
-  if (!trigger) return;
+  const placeholder = document.querySelector(".lab-message-trigger");
+  if (!placeholder) return;
 
   const isChinese = /^zh(?:-|$)/i.test(document.documentElement.lang);
   const copy = isChinese ? {
     title: "给实验室留言",
+    contactLabel: "联系我们：",
+    contactLink: "请留言",
     close: "关闭",
     source: "中文主页",
     name: "您的姓名",
@@ -26,6 +28,8 @@
     success: "留言已发送，感谢您联系实验室。"
   } : {
     title: "Information",
+    contactLabel: "Contact Us:",
+    contactLink: "Leave a message",
     close: "Close",
     source: "English homepage",
     name: "Your name",
@@ -112,7 +116,19 @@
     dialog.style.transform = "translate(" + offsetX + "px, " + offsetY + "px)";
   }
 
-  trigger.addEventListener("click", () => {
+  const contact = document.createElement("span");
+  const label = document.createElement("strong");
+  label.textContent = copy.contactLabel;
+  const trigger = document.createElement("a");
+  trigger.href = "#lab-message";
+  trigger.textContent = copy.contactLink;
+  trigger.setAttribute("aria-haspopup", "dialog");
+  trigger.setAttribute("aria-controls", "lab-message");
+  contact.append(label, " ", trigger);
+  placeholder.replaceWith(contact);
+
+  trigger.addEventListener("click", event => {
+    event.preventDefault();
     if (dialog.open) return;
     dialog.showModal();
     keepInViewport(offsetX, offsetY);
