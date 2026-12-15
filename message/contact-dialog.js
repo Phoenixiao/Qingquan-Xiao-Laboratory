@@ -77,7 +77,7 @@
                   aria-describedby="lab-message-remaining" required></textarea>
         <small id="lab-message-remaining" style="justify-self: end; font-variant-numeric: tabular-nums;"></small>
         </label>
-        <p class="lab-message-note">${copy.notice}<br>${copy.confidentiality}</p>
+        <p class="lab-message-note">${copy.notice}<br><span class="lab-message-confidentiality">${copy.confidentiality}</span></p>
         <button type="submit">${copy.send}</button>
         <p class="lab-message-status" id="lab-message-status" role="status" aria-atomic="true"></p>
       </form>
