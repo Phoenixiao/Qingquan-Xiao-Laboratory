@@ -19,6 +19,7 @@
     limit: "（最多 500 字符）",
     remaining: count => "还可输入 " + count + " 个字符",
     notice: "您的留言和回复邮箱会发送给实验室。",
+    confidentiality: "请勿通过此表单发送涉密信息、未公开的研究数据或敏感个人信息。",
     send: "发送",
     sending: "发送中…",
     empty: "请输入留言。",
@@ -40,6 +41,7 @@
     limit: "(up to 500 characters)",
     remaining: count => count + (count === 1 ? " character remaining" : " characters remaining"),
     notice: "Your message and reply address will be sent to the lab.",
+    confidentiality: "Please do not submit confidential information, unpublished research data, or sensitive personal information through this form.",
     send: "Send",
     sending: "Sending…",
     empty: "Please enter a message.",
@@ -75,7 +77,7 @@
                   aria-describedby="lab-message-remaining" required></textarea>
         <small id="lab-message-remaining" style="justify-self: end; font-variant-numeric: tabular-nums;"></small>
         </label>
-        <p class="lab-message-note">${copy.notice}</p>
+        <p class="lab-message-note">${copy.notice}<br>${copy.confidentiality}</p>
         <button type="submit">${copy.send}</button>
         <p class="lab-message-status" id="lab-message-status" role="status" aria-atomic="true"></p>
       </form>
