@@ -15,6 +15,7 @@
     reply: "（用于回复）",
     message: "留言",
     limit: "（最多 500 字符）",
+    remaining: count => "还可输入 " + count + " 个字符",
     notice: "您的留言和回复邮箱会发送给实验室。",
     send: "发送",
     sending: "发送中…",
@@ -33,6 +34,7 @@
     reply: "(for replies)",
     message: "Message",
     limit: "(up to 500 characters)",
+    remaining: count => count + (count === 1 ? " character remaining" : " characters remaining"),
     notice: "Your message and reply address will be sent to the lab.",
     send: "Send",
     sending: "Sending…",
@@ -65,7 +67,9 @@
         </div>
         <label for="lab-message-body">
           <span>${copy.message} <small>${copy.limit}</small></span>
-          <textarea id="lab-message-body" name="message" rows="5" maxlength="500" required></textarea>
+          <textarea id="lab-message-body" name="message" rows="5" maxlength="500"
+                  aria-describedby="lab-message-remaining" required></textarea>
+        <small id="lab-message-remaining" style="justify-self: end; font-variant-numeric: tabular-nums;"></small>
         </label>
         <p class="lab-message-note">${copy.notice}</p>
         <button type="submit">${copy.send}</button>
@@ -80,6 +84,15 @@
   const button = form.querySelector('button[type="submit"]');
   const status = document.getElementById("lab-message-status");
   const message = document.getElementById("lab-message-body");
+  const remaining = document.getElementById("lab-message-remaining");
+
+  function updateRemaining() {
+    const count = Math.max(0, message.maxLength - message.value.length);
+    remaining.textContent = copy.remaining(count);
+  }
+
+  message.addEventListener("input", updateRemaining);
+  updateRemaining();
 
   let offsetX = 0;
   let offsetY = 0;
@@ -177,6 +190,7 @@
       }
 
       form.reset();
+      updateRemaining();
       setStatus(copy.success, "success");
     } catch {
       setStatus(copy.disconnected, "error");
